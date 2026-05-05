@@ -1,0 +1,13 @@
+services:
+  caddy:
+    image: ghcr.io/kyriakosbak/wedding-site:latest
+    container_name: wedding-caddy
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - wedding-net
+
+networks:
+  wedding-net:
+    driver: bridge

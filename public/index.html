@@ -696,10 +696,10 @@
           <p class="hero-location">Thessaloniki, Greece</p>
         </div>
         <div class="hero-cta-group">
-          <a href="#rsvp" class="btn-primary" aria-label="Save the date and learn more">
+          <button class="btn-primary" onclick="addToCalendar()" aria-label="Add to calendar">
             Save the Date
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </button>
           <a href="#details" class="btn-secondary">View Details</a>
           <p class="btn-note">RSVP opens soon</p>
         </div>
@@ -722,14 +722,8 @@
           <p>Formal invitations with full details will follow. For now — mark your calendar and know that your presence will make our day complete.</p>
           <p class="signature">Kyriakos &amp; Mika</p>
         </div>
-        <div class="ornament-graphic" aria-label="Wedding artwork — to be replaced with your fiancée's graphic">
-          <div class="ornament-placeholder" role="img" aria-label="Placeholder for wedding artwork">
-            <div class="ornament-placeholder-monogram" aria-hidden="true">K♡</div>
-            <p class="ornament-placeholder-label">Your artwork here</p>
-          </div>
-          <div class="artwork-upload-hint" aria-hidden="true">
-            <p class="upload-hint-text">Replace with your fiancée's graphic or letter</p>
-          </div>
+        <div class="ornament-graphic" aria-label="Wedding artwork">
+          <img src="assets/IMG_6717.jpeg" alt="Wedding artwork" style="width:100%;height:100%;object-fit:cover;" />
         </div>
       </div>
     </section>
@@ -772,7 +766,7 @@
           <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
-          <h3>Date &amp; Time</h3>
+          <h3>When</h3>
           <p>27 August 2027<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);"></span></p>
           <span class="detail-note">More details coming</span>
         </div>
@@ -780,15 +774,15 @@
           <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
           </svg>
-          <h3>Venue</h3>
-          <p>Thessaloniki, Greece<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">Venue details with invitation</span></p>
+          <h3>Where</h3>
+            <p>Thessaloniki, Greece<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">Venue details with invitation</span></p>
           <span class="detail-note">Directions to follow</span>
         </div>
         <div class="detail-card">
           <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
           </svg>
-          <h3>Attendance</h3>
+          <h3>Who</h3>
           <p>An intimate celebration with close friends and family.<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">~100–150 guests</span></p>
           <span class="detail-note">Household invites</span>
         </div>
@@ -823,6 +817,36 @@
   </footer>
 
   <script>
+    // ─── Add to Calendar ──────────────────────────────────────────────────────────
+    function addToCalendar() {
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Kyriakos and Mika Wedding//EN',
+        'BEGIN:VEVENT',
+        'UID:wedding-kyriakos-mika-2027@kyribaki.com',
+        'DTSTAMP:20260101T000000Z',
+        'DTSTART:20270827T170000',
+        'DTEND:20270828T020000',
+        'SUMMARY:Kyriakos & Mika - Wedding',
+        'DESCRIPTION:Join us for our wedding celebration!',
+        'LOCATION:Thessaloniki\\, Greece',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kyriakos-mika-wedding.ics';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     // ─── Theme Toggle ────────────────────────────────────────────────────────────
     (function(){
       const t = document.querySelector('[data-theme-toggle]');

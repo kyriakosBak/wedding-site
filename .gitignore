@@ -17,3 +17,11 @@ Thumbs.db
 # Build artifacts (if any)
 node_modules/
 dist/
+
+# Docker volumes
+caddy_data/
+caddy_config/
+
+# Private assets
+public/assets/
+

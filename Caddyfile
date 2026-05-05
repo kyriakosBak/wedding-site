@@ -1,0 +1,48 @@
+# Wedding Site with Security Headers
+# For Cloudflare Tunnel: cloudflared will point to localhost:8080
+
+localhost:80, 0.0.0.0:80 {
+    # Root directory for static files
+    root * /srv/wedding
+    file_server
+
+    # Try index.html for directory requests
+    try_files {path} /index.html
+
+    # Security Headers
+    header {
+        # Prevent clickjacking
+        X-Frame-Options "SAMEORIGIN"
+
+        # Prevent MIME type sniffing
+        X-Content-Type-Options "nosniff"
+
+        # XSS protection
+        X-XSS-Protection "1; mode=block"
+
+        # Referrer policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+
+        # Content Security Policy (adjust as needed)
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;"
+
+        # Remove server header for security by obscurity
+        -Server
+    }
+
+    # Future: RSVP API backend (uncomment when ready)
+    # handle_path /api/* {
+    #     reverse_proxy localhost:3000
+    # }
+
+    # Future: Admin panel (consider Cloudflare Access for protection)
+    # handle_path /admin/* {
+    #     reverse_proxy localhost:3000
+    # }
+
+    # Logging
+    log {
+        output stdout
+        format json
+    }
+}
