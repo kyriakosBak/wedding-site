@@ -1,7 +1,7 @@
 # Wedding Site with Security Headers
 # For Cloudflare Tunnel: cloudflared will point to localhost:8080
 
-localhost:80, 0.0.0.0:80 {
+:80 {
     # Root directory for static files
     root * /srv/wedding
     file_server
