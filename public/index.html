@@ -161,39 +161,20 @@
     .container--wide { max-width: var(--content-wide); margin-inline: auto; padding-inline: var(--space-6); }
 
     /* =========================================  SCROLL REVEALS  ========================================= */
-    .reveal {
-      opacity: 0;
-      transform: translate3d(0, 50px, 0);
-      transition: opacity 0.9s cubic-bezier(0, 0.33, 0.07, 1.03),
-                  transform 0.9s cubic-bezier(0, 0.33, 0.07, 1.03);
-    }
-    .reveal.is-visible {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-    .reveal-stagger > * {
-      opacity: 0;
-      transform: translate3d(0, 40px, 0);
-      transition: opacity 0.7s cubic-bezier(0, 0.33, 0.07, 1.03) calc(var(--stagger, 0) * 1s),
-                  transform 0.7s cubic-bezier(0, 0.33, 0.07, 1.03) calc(var(--stagger, 0) * 1s);
-    }
-    .reveal-stagger.is-visible > * {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-    .reveal-stagger > *:nth-child(1) { --stagger: 0; }
-    .reveal-stagger > *:nth-child(2) { --stagger: 0.12; }
-    .reveal-stagger > *:nth-child(3) { --stagger: 0.24; }
-    .reveal-stagger > *:nth-child(4) { --stagger: 0.36; }
-    .reveal-stagger > *:nth-child(5) { --stagger: 0.48; }
-    .reveal-stagger > *:nth-child(6) { --stagger: 0.6; }
-    [data-parallax] { will-change: transform; }
-    @media (prefers-reduced-motion: reduce) {
-      .reveal, .reveal-stagger > * {
-        opacity: 1;
-        transform: none;
-        transition: none;
+    @media (max-width: 768px) {
+      .reveal {
+        opacity: 0;
+        transform: translate3d(0, 30px, 0);
+        transition: opacity 0.6s ease-out, transform 0.6s ease-out;
       }
+      .reveal.is-visible {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    [data-parallax] {
+      will-change: transform;
+      transition: transform 1s cubic-bezier(0, 0.33, 0.07, 1.03);
     }
 
     /* =========================================  NAVIGATION  ========================================= */
@@ -692,8 +673,8 @@
     <section class="hero" aria-label="Save the date hero">
       <div class="hero-bg" aria-hidden="true">
         <!-- Decorative rings -->
-        <div class="deco-ring" data-parallax="0.15" style="width:500px;height:500px;top:-100px;right:-100px;opacity:0.5;"></div>
-        <div class="deco-ring" data-parallax="-0.08" style="width:300px;height:300px;bottom:100px;left:-80px;opacity:0.3;"></div>
+        <div class="deco-ring" data-parallax="2" style="width:500px;height:500px;top:-100px;right:-100px;opacity:0.5;"></div>
+        <div class="deco-ring" data-parallax="-1.5" style="width:300px;height:300px;bottom:100px;left:-80px;opacity:0.3;"></div>
       </div>
       <div class="hero-content">
         <p class="hero-eyebrow">Save the Date</p>
@@ -727,7 +708,7 @@
 
     <!-- OUR STORY / GRAPHIC SECTION -->
     <section class="ornament-section" id="our-story" aria-labelledby="story-heading">
-      <div class="ornament-grid reveal-stagger">
+      <div class="ornament-grid reveal">
         <div class="ornament-text">
           <h2 id="story-heading">To our dearest family and friends,</h2>
           <p>Let the final countdown begin - we are getting married!!</p>
@@ -738,7 +719,7 @@
           <p class="signature">Kyriakos &amp; Mika</p>
         </div>
         <div class="ornament-graphic" aria-label="Wedding artwork">
-          <img src="assets/wedding-photo.jpeg" alt="Wedding artwork" data-parallax="0.06" style="width:100%;height:100%;object-fit:cover;" />
+          <img src="assets/wedding-photo.jpeg" alt="Wedding artwork" style="width:100%;height:100%;object-fit:cover;" />
         </div>
       </div>
     </section>
@@ -776,7 +757,7 @@
         <h2 id="details-heading">Wedding Details</h2>
         <p>Everything you need to know. Full information will be included with formal invitations.</p>
       </div>
-      <div class="details-grid reveal-stagger">
+      <div class="details-grid reveal">
         <div class="detail-card">
           <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
@@ -937,31 +918,34 @@
     updateCountdown();
     setInterval(updateCountdown, 1000);
 
-    // ─── Scroll Reveal (Intersection Observer) ──────────────────────────────
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
+    // ─── Scroll Reveal (mobile only) ────────────────────────────────────────
+    function checkReveals() {
+      if (window.innerWidth > 768) return;
+      const wh = window.innerHeight;
+      document.querySelectorAll('.reveal:not(.is-visible)').forEach(el => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < wh - 40) {
+          el.classList.add('is-visible');
         }
       });
-    }, { threshold: 0, rootMargin: '0px 0px 120px 0px' });
+    }
+    checkReveals();
+    window.addEventListener('scroll', checkReveals, { passive: true });
+    window.addEventListener('resize', checkReveals, { passive: true });
 
-    document.querySelectorAll('.reveal, .reveal-stagger').forEach(el => revealObserver.observe(el));
-
-    // ─── Parallax Effect ────────────────────────────────────────────────────
-    const parallaxEls = document.querySelectorAll('[data-parallax]');
-    if (parallaxEls.length) {
+    // ─── Scroll Motion Effects ──────────────────────────────────────────────
+    const motionEls = document.querySelectorAll('[data-parallax]');
+    if (motionEls.length) {
       let rafId = null;
       window.addEventListener('scroll', () => {
         if (rafId) return;
         rafId = requestAnimationFrame(() => {
-          const viewportMid = window.innerHeight / 2;
-          parallaxEls.forEach(el => {
+          const wh = window.innerHeight;
+          motionEls.forEach(el => {
             const rect = el.getBoundingClientRect();
-            const elMid = rect.top + rect.height / 2;
-            const offset = (elMid - viewportMid) * (parseFloat(el.dataset.parallax) || 0.1);
-            el.style.transform = `translate3d(0, ${offset}px, 0)`;
+            const progress = 1 - (rect.top + rect.height / 2) / wh;
+            const rot = (progress - 0.5) * 2 * (parseFloat(el.dataset.parallax) || 1);
+            el.style.transform = `rotate(${rot}deg)`;
           });
           rafId = null;
         });
