@@ -1,6 +1,6 @@
 services:
   rsvp:
-    image: ghcr.io/kyriakosbak/wedding-rsvp:latest
+    image: ${WEDDING_RSVP_IMAGE:-ghcr.io/kyriakosbak/wedding-rsvp:latest}
     build:
       context: ./rsvp
       dockerfile: Dockerfile
@@ -16,8 +16,7 @@ services:
       - wedding-net
 
   caddy:
-    build: .
-    image: ghcr.io/kyriakosbak/wedding-site:latest
+    image: ${WEDDING_SITE_IMAGE:-ghcr.io/kyriakosbak/wedding-site:latest}
     build: .
     container_name: wedding-caddy
     restart: unless-stopped

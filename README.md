@@ -1,6 +1,6 @@
 # Wedding RSVP deployment
 
-The static site is served by Caddy. RSVP submissions are handled by a small Python service backed by SQLite in the persistent `rsvp-data` Docker volume. Household invitation tokens are generated with a cryptographically secure random generator. Their SHA-256 hashes are used for validation, and raw tokens are also stored so admins can recover invitation links. Treat the database and its backups as containing live invitation links. Tokens are in the URL fragment (`#invite=...`), which browsers do not send to the server, and the API receives them in POST/PUT request bodies.
+The static site is served by Caddy. RSVP submissions are handled by a small Python service backed by SQLite in the persistent `rsvp-data` Docker volume. Household invitation tokens are generated with a cryptographically secure random generator and validated against stored hashes. Admins can recover invitation links from the admin page. Treat the database and its backups as containing live invitation links. Tokens are in the URL fragment (`#invite=...`), which browsers do not send to the server, and the API receives them in POST/PUT request bodies.
 
 ## Configure and start
 
@@ -30,6 +30,21 @@ docker compose start rsvp
 
 Store backup files privately because they contain guest names, dietary details, and raw invitation links. Restore by stopping the service and copying a known-good database back to `/data/rsvp.sqlite3` in the `rsvp` container.
 
-## Publish updated images
+## Images and deployment
 
-`./update-docker.sh` builds and pushes both images using the tags configured in `docker-compose.yml`.
+GitHub Actions builds both images on every push to `main` and publishes them to GHCR:
+
+- `ghcr.io/kyriakosbak/wedding-site`
+- `ghcr.io/kyriakosbak/wedding-rsvp`
+
+Each build is tagged `latest` and `sha-<commit>`. The packages stay private, so the host needs a token with `read:packages`:
+
+```sh
+docker login ghcr.io -u kyriakosBak
+docker compose pull
+docker compose up -d
+```
+
+`docker compose up -d` alone will not refresh an existing `:latest` image, so run `pull` first. To upgrade deliberately, set `WEDDING_SITE_IMAGE` and `WEDDING_RSVP_IMAGE` to a `sha-<commit>` tag.
+
+For local development, `./update-docker.sh` builds both images from this checkout.
