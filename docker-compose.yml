@@ -12,6 +12,12 @@ services:
       RSVP_DB: /data/rsvp.sqlite3
     volumes:
       - rsvp-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     networks:
       - wedding-net
 
@@ -21,7 +27,7 @@ services:
     container_name: wedding-caddy
     restart: unless-stopped
     ports:
-      - "9090:80"
+      - "127.0.0.1:9090:80"
     networks:
       - wedding-net
 

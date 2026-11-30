@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+AGENTS.local.md
+AGENTS.md
+README.md
+rsvp/
+rsvp-data/
+*.sqlite3
+docker-compose.yml
+update-docker.sh

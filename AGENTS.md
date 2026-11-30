@@ -11,13 +11,13 @@ This repository contains Kyriakos and Mika's wedding announcement site for 27 Au
 - `rsvp/app.py`: Python standard-library HTTP API on port 3000, persisting data in SQLite inside the `rsvp-data` volume.
 - `rsvp/admin.html`: admin interface served by the RSVP service.
 - `Caddyfile`: serves static assets and reverse proxies `/api/*` and `/admin*` to the `rsvp` service.
-- `docker-compose.yml`: Caddy and RSVP share a private Docker network; only Caddy publishes a host port (9090).
+- `docker-compose.yml`: Caddy and RSVP share a private Docker network; only Caddy publishes a host port (`127.0.0.1:9090`).
 - `.env.example`: template for the credentials needed to run locally. The real `.env` is ignored by Git.
 
 ## RSVP behavior
 
 - The admin creates a household invitation with named guests and 0–20 additional guest slots. Each household gets a unique random invitation link.
-- Guests accept or decline for each named invitee, can add names to the allowed extra slots, and can record dietary restrictions and assistance needs. The same link updates an existing reply.
+- Guests accept or decline for each named invitee, can add names to the allowed extra slots, and can record dietary restrictions. The same link updates an existing reply.
 - The admin can view and edit invitations and replies, revoke links, and export a CSV.
 
 ## Local workflow

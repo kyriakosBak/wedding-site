@@ -1,5 +1,5 @@
 # Wedding Site with Security Headers
-# For Cloudflare Tunnel: cloudflared will point to localhost:8080
+# For Cloudflare Tunnel: cloudflared points to 127.0.0.1:9090 (see docker-compose.yml)
 
 :80 {
     # Security Headers
@@ -25,6 +25,10 @@
 
     # API and admin requests go to the private RSVP service. Tokens are sent in
     # request bodies or URL fragments, never in access-logged request paths.
+    handle /health {
+        reverse_proxy rsvp:3000
+    }
+
     handle /api/* {
         reverse_proxy rsvp:3000
     }

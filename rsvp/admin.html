@@ -20,14 +20,14 @@
     <label>Household name<input name="label" required maxlength="120" placeholder="The Papadopoulos family"></label>
     <label>Invited guest names (one per line)<textarea name="guests" required placeholder="Alex Papadopoulos&#10;Maria Papadopoulos"></textarea></label>
     <label>Additional guest slots<input name="extra_slots" type="number" min="0" max="20" value="0"></label>
-    <button>Create invitation</button><span id="new-result" role="status"></span>
+    <button>Create invitation</button><div id="new-result" role="status"></div>
   </form>
   <form id="import">
     <h2>Import households from CSV</h2>
     <p>Use one row per guest with the headers <code>household,guest,extra_slots</code>. Use the same household label on its rows and the same extra slot count. Excel files should be saved as CSV first. The whole file is checked before any invitations are created.</p>
     <p><a href="/guest-import-template.csv" download>Download CSV template</a></p>
     <label>CSV file<input name="file" type="file" accept=".csv,text/csv" required></label>
-    <button>Import CSV</button><span id="import-result" role="status"></span>
+    <button>Import CSV</button><div id="import-result" role="status"></div>
   </form>
   <div class="toolbar"><h2>Invitations and replies</h2><span id="count" class="muted"></span></div>
   <div id="list">Loading…</div>
@@ -51,9 +51,9 @@
       list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
         const response=row.response||{};
         return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td><button type="button" class="toggle">Edit</button></td></tr>
-        <tr class="editor-row" data-for="${row.id}" hidden><td colspan="5"><section class="editor">
+        <tr class="editor-row" data-for="${row.id}" hidden><td colspan="5"><section class="editor" data-had-response="${row.response?'1':''}">
           <div class="editor-grid"><label>Household name<input class="label" value="${esc(row.label)}" maxlength="120"></label><label>Additional guest slots<input class="slots" type="number" min="0" max="20" value="${row.extra_slots}"></label></div>
-          <h3>Invited guests and replies</h3><p class="muted">Keep each reply with its guest when renaming or removing invitees. Select “No reply” to leave attendance unanswered.</p>
+          <h3>Invited guests and replies</h3><p class="muted">Keep each reply with its guest when renaming or removing invitees. Saving reply details requires Accepts or Declines for every invited guest.</p>
           <div class="invitees">${row.guests.map((name,i)=>guestMarkup(name,(response.guests||[])[i]||{})).join('')}</div><button type="button" class="add-guest">Add invited guest</button>
           <h3>Additional guest replies</h3><div class="extras">${Array.from({length:row.extra_slots},(_,i)=>extraMarkup((response.extras||[])[i]||{})).join('')}</div>
           <label><input class="has-response" type="checkbox" ${row.response?'checked':''} style="width:auto"> Save edited reply details</label>
@@ -71,6 +71,7 @@
           const invitees=[...editor.querySelectorAll('.invitee')];if(!invitees.length)throw new Error('An invitation needs at least one invited guest.');
           const guests=invitees.map(node=>node.querySelector('.guest-name').value.trim());
           const hasResponse=editor.querySelector('.has-response').checked;
+          if(editor.dataset.hadResponse==='1'&&!hasResponse&&!confirm('Clear this household’s saved RSVP? This cannot be undone.'))return;
           const response=hasResponse?{guests:invitees.map(node=>({attending:node.querySelector('.attendance').value==='yes',dietary:node.querySelector('.dietary').value})),extras:[...editor.querySelectorAll('.extra')].map(node=>({name:node.querySelector('.extra-name').value,dietary:node.querySelector('.extra-dietary').value}))}:null;
           if(hasResponse&&invitees.some(node=>!node.querySelector('.attendance').value))throw new Error('Choose Accepts or Declines for every guest reply, or uncheck “Save edited reply details”.');
           await api('/api/admin/invitations',{method:'PUT',body:JSON.stringify({id,label:editor.querySelector('.label').value,guests,extra_slots:Number(editor.querySelector('.slots').value),response})});await refresh();
