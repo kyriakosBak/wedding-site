@@ -1,6 +1,18 @@
 # Wedding Site with Security Headers
 # For Cloudflare Tunnel: cloudflared points to 127.0.0.1:9090 (see docker-compose.yml)
 
+{
+    # Bound slow or stalled connections so they cannot exhaust the RSVP service.
+    servers {
+        timeouts {
+            read_body   60s
+            read_header 10s
+            write       60s
+            idle        60s
+        }
+    }
+}
+
 :80 {
     # Security Headers
     header {
@@ -10,18 +22,25 @@
         # Prevent MIME type sniffing
         X-Content-Type-Options "nosniff"
 
-        # XSS protection
-        X-XSS-Protection "1; mode=block"
-
         # Referrer policy
         Referrer-Policy "strict-origin-when-cross-origin"
 
-        # Content Security Policy (adjust as needed)
-        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;"
+        # Content Security Policy. Inline scripts are required by the existing
+        # pages; everything else is same-origin.
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+
+        # Disable unused browser features
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=(), payment=()"
 
         # Remove server header for security by obscurity
         -Server
     }
+
+    # Only advertise HSTS when the visitor reached us over HTTPS. The tunnel
+    # terminates TLS and sets X-Forwarded-Proto, so local HTTP development is
+    # unaffected.
+    @https header X-Forwarded-Proto https
+    header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
     # API and admin requests go to the private RSVP service. Tokens are sent in
     # request bodies or URL fragments, never in access-logged request paths.

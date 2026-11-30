@@ -10,6 +10,8 @@ import os
 import secrets
 import sqlite3
 import sys
+import threading
+import time
 import traceback
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +22,122 @@ DB_PATH = os.environ.get("RSVP_DB", "/data/rsvp.sqlite3")
 ADMIN_USER = os.environ.get("RSVP_ADMIN_USER", "")
 ADMIN_PASSWORD = os.environ.get("RSVP_ADMIN_PASSWORD", "")
 ADMIN_HTML = Path(__file__).with_name("admin.html")
+
+# Admin throttling. A general per-client request limit protects the admin
+# surface, and failed logins are counted separately so a valid session is not
+# penalised by its own successful requests. Limits are held in memory.
+ADMIN_REQUEST_LIMIT = 120
+ADMIN_REQUEST_WINDOW = 60
+ADMIN_AUTH_FAILURE_LIMIT = 10
+ADMIN_AUTH_FAILURE_WINDOW = 300
+API_REQUEST_LIMIT = 60
+API_REQUEST_WINDOW = 60
+
+
+class SlidingWindowLimiter:
+    """Thread-safe in-memory limiter keyed by client address."""
+
+    def __init__(self, limit, window_seconds):
+        self.limit = limit
+        self.window = window_seconds
+        self._events = {}
+        self._lock = threading.Lock()
+
+    def _prune(self, key, now):
+        events = self._events.get(key)
+        if not events:
+            return []
+        events = [stamp for stamp in events if now - stamp < self.window]
+        if events:
+            self._events[key] = events
+        else:
+            self._events.pop(key, None)
+        return events
+
+    def _evict(self, now):
+        if len(self._events) <= 4096:
+            return
+        stale = [key for key, events in self._events.items()
+                 if not events or now - events[-1] >= self.window]
+        for key in stale:
+            self._events.pop(key, None)
+        if len(self._events) > 4096:
+            oldest = sorted(self._events.items(), key=lambda item: item[1][-1])
+            for key, _ in oldest[:len(self._events) - 4096]:
+                self._events.pop(key, None)
+
+    def retry_after(self, key):
+        now = time.monotonic()
+        with self._lock:
+            events = self._prune(key, now)
+            if len(events) < self.limit:
+                return 0
+            return max(1, int(self.window - (now - events[0])) + 1)
+
+    def hit(self, key):
+        now = time.monotonic()
+        with self._lock:
+            events = self._prune(key, now)
+            events.append(now)
+            self._events[key] = events
+            self._evict(now)
+
+    def clear(self, key):
+        with self._lock:
+            self._events.pop(key, None)
+
+
+ADMIN_REQUESTS = SlidingWindowLimiter(ADMIN_REQUEST_LIMIT, ADMIN_REQUEST_WINDOW)
+ADMIN_AUTH_FAILURES = SlidingWindowLimiter(ADMIN_AUTH_FAILURE_LIMIT, ADMIN_AUTH_FAILURE_WINDOW)
+API_REQUESTS = SlidingWindowLimiter(API_REQUEST_LIMIT, API_REQUEST_WINDOW)
+
+
+def client_ip(handler):
+    """Best-effort client address for throttling.
+
+    Caddy appends the immediate peer to X-Forwarded-For. Behind the tunnel that
+    peer is cloudflared, so configure trusted_proxies or use Cloudflare rate
+    limiting for per-visitor limits. The header is only trusted because the
+    RSVP service is not exposed outside the private Docker network.
+    """
+    forwarded = handler.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        candidate = forwarded.split(",")[-1].strip()
+    else:
+        candidate = handler.headers.get("X-Real-IP", "") or handler.client_address[0]
+    return candidate[:64] or "unknown"
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that caps concurrent request handlers."""
+
+    daemon_threads = True
+    request_queue_size = 32
+
+    def __init__(self, *args, max_workers=64, **kwargs):
+        self._workers = threading.BoundedSemaphore(max_workers)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._workers.acquire(timeout=1):
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\n"
+                                b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._workers.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._workers.release()
 
 
 def db():
@@ -102,6 +220,8 @@ def clean_response(response, guest_count, extra_slots):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "WeddingRSVP"
+    # Abort stalled requests so a slow or idle client cannot pin a worker.
+    timeout = 60
     _sent = False
 
     # Do not log request bodies or paths with private data.
@@ -119,10 +239,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_json(self, status, value):
+    def send_json(self, status, value, headers=()):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_bytes(status, "application/json; charset=utf-8", body,
-                        (("X-Content-Type-Options", "nosniff"),))
+                        (("X-Content-Type-Options", "nosniff"),) + tuple(headers))
 
     def send_error_json(self, status, message):
         if not self._sent:
@@ -151,16 +271,33 @@ class Handler(BaseHTTPRequestHandler):
             supplied = base64.b64decode(header[6:], validate=True).decode("utf-8")
         except (ValueError, UnicodeDecodeError):
             return False
-        return hmac.compare_digest(supplied, f"{ADMIN_USER}:{ADMIN_PASSWORD}")
+        return hmac.compare_digest(supplied.encode("utf-8"),
+                                   f"{ADMIN_USER}:{ADMIN_PASSWORD}".encode("utf-8"))
 
     def require_admin(self):
+        ip = client_ip(self)
+        retry = ADMIN_REQUESTS.retry_after(ip)
+        if retry:
+            return self.too_many_requests(retry)
+        ADMIN_REQUESTS.hit(ip)
+        retry = ADMIN_AUTH_FAILURES.retry_after(ip)
+        if retry:
+            return self.too_many_requests(retry)
         if self.admin_ok():
+            ADMIN_AUTH_FAILURES.clear(ip)
             return True
+        ADMIN_AUTH_FAILURES.hit(ip)
         self._sent = True
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Wedding RSVP Admin", charset="UTF-8"')
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
+        return False
+
+    def too_many_requests(self, retry_after):
+        self._sent = True
+        self.send_json(429, {"error": "Too many requests. Please try again later."},
+                       (("Retry-After", str(retry_after)),))
         return False
 
     def invitation(self, token, conn):
@@ -183,11 +320,20 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, method):
         self._sent = False
         try:
+            path = urlparse(self.path).path
+            if path.startswith("/api/"):
+                address = client_ip(self)
+                retry = API_REQUESTS.retry_after(address)
+                if retry:
+                    return self.too_many_requests(retry)
+                API_REQUESTS.hit(address)
             method()
         except ValueError as exc:
             self.send_error_json(400, str(exc))
         except sqlite3.IntegrityError:
             self.send_error_json(409, "That invitation could not be created.")
+        except TimeoutError:
+            self.send_error_json(408, "The request timed out.")
         except Exception:
             traceback.print_exc()
             self.send_error_json(500, "Something went wrong. Please try again.")
@@ -382,4 +528,4 @@ if __name__ == "__main__":
         print("warning: RSVP_ADMIN_USER/RSVP_ADMIN_PASSWORD are unset; admin logins will be rejected.", file=sys.stderr)
     with connect() as conn:
         conn.execute("SELECT 1")
-    ThreadingHTTPServer(("0.0.0.0", 3000), Handler).serve_forever()
+    BoundedThreadingHTTPServer(("0.0.0.0", 3000), Handler).serve_forever()
