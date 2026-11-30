@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>RSVP · Kyriakos &amp; Mika</title>
+  <style>
+    :root{color-scheme:light;--ink:#332c22;--muted:#746a5b;--gold:#9a7847;--line:#d8d0c3;--paper:#fbf9f5;--white:#fffdfa}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Georgia,serif}
+    header,main,footer{width:min(760px,calc(100% - 2rem));margin:auto}header{text-align:center;padding:2rem 0 1rem}
+    header a{color:var(--gold);text-decoration:none;letter-spacing:.08em;font-size:.8rem;text-transform:uppercase}
+    h1{font-size:clamp(2.3rem,7vw,4rem);font-weight:400;font-style:italic;margin:.7rem 0}
+    main{padding:1.5rem 0 4rem}#message{text-align:center;color:var(--muted);min-height:2rem}
+    #household{text-align:center;color:var(--gold);font-style:italic;font-size:1.25rem}
+    fieldset{border:1px solid var(--line);border-radius:8px;background:var(--white);padding:1rem 1.25rem;margin:1rem 0}
+    legend{padding:0 .5rem;font-size:1.2rem;font-style:italic}label{display:block;margin:.8rem 0;color:var(--muted)}
+    input,select,textarea{display:block;width:100%;padding:.7rem;margin-top:.3rem;border:1px solid var(--line);border-radius:4px;background:white;color:var(--ink);font:inherit}
+    input[type=checkbox]{display:inline-block;width:auto;margin:0 .5rem 0 0;vertical-align:middle}
+    button{display:block;margin:1.5rem auto;padding:.8rem 2rem;border:0;border-radius:3px;background:#64795e;color:white;font:inherit;cursor:pointer}
+    button:disabled{opacity:.65;cursor:wait}
+    #toast{position:fixed;left:50%;bottom:1.5rem;z-index:10;max-width:calc(100% - 2rem);padding:.8rem 1.2rem;border-radius:6px;background:#332c22;color:#fffdfa;box-shadow:0 4px 18px #332c2233;text-align:center;opacity:0;transform:translate(-50%,1rem);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+    #toast.visible{opacity:1;transform:translate(-50%,0)}#toast.error{background:#8b3f35}
+    @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+    [hidden]{display:none!important}footer{text-align:center;padding:0 0 2rem;color:var(--muted);font-size:.85rem}
+  </style>
+</head>
+<body>
+  <header><a href="/">Kyriakos &amp; Mika · 27 August 2027</a><h1>We hope you can join us</h1></header>
+  <main>
+    <p id="message" role="status" aria-live="polite" tabindex="-1">Your personal invitation link will open your RSVP form.</p>
+    <form id="rsvp-form" hidden>
+      <p id="household"></p><div id="guests"></div><div id="extras"></div>
+      <button id="save-button" type="submit">Save RSVP</button>
+    </form>
+  </main>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <footer><a href="/">Back to the wedding site</a></footer>
+  <script>
+    (() => {
+      const token = new URLSearchParams(location.hash.slice(1)).get('invite');
+      const form = document.getElementById('rsvp-form');
+      const message = document.getElementById('message');
+      const saveButton = document.getElementById('save-button');
+      const toast = document.getElementById('toast');
+      let toastTimer;
+      const showToast = (text, isError=false) => {
+        toast.textContent=text;
+        toast.classList.toggle('error',isError);
+        toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer=setTimeout(()=>toast.classList.remove('visible'),4000);
+      };
+      const household = document.getElementById('household');
+      const guestsNode = document.getElementById('guests');
+      const extrasNode = document.getElementById('extras');
+      if (!token) return;
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const person = (guest, i, extra=false) => {
+        const key = extra ? `extra-${i}` : `guest-${i}`;
+        const attending = extra ? Boolean(guest.name) : guest.attending === true;
+        return `<fieldset class="person" data-extra="${extra}"><legend>${esc(guest.name || `Additional guest ${i+1}`)}</legend>
+          ${!extra ? `<label>Attendance<select name="${key}-attending" required><option value="">Choose one</option><option value="yes">Joyfully accepts</option><option value="no">Regretfully declines</option></select></label>` : `<label><input type="checkbox" name="${key}-used" ${attending?'checked':''}>We’re using this additional guest slot</label><label class="extra-name-field" ${attending?'':'hidden'}>Guest name<input name="${key}-name" value="${esc(guest.name)}" maxlength="100" ${attending?'required':''}></label>`}
+          <label class="dietary-field" ${attending?'':'hidden'}>Dietary restrictions (optional; for attendees)<input name="${key}-dietary" value="${esc(guest.dietary)}" maxlength="500"></label></fieldset>`;
+      };
+      fetch('/api/invitation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+        .then(async response => {
+          const data=await response.json(); if(!response.ok) throw new Error(data.error || 'This invitation link is unavailable.');
+          household.textContent=`Invitation for ${data.label}`; const answers=data.response || {};
+          guestsNode.innerHTML=data.guests.map((name,i)=>person({name,...(answers.guests || [])[i]},i)).join('');
+          extrasNode.innerHTML=Array.from({length:data.extra_slots},(_,i)=>person((answers.extras || [])[i] || {},i,true)).join('');
+          (answers.guests || []).forEach((answer,i)=>{const select=form.elements[`guest-${i}-attending`];if(select)select.value=answer.attending?'yes':'no';});
+          const updatePerson = field => {
+            const person=field.closest('.person');
+            const extra=person.dataset.extra==='true';
+            const active=extra ? field.checked : field.value==='yes';
+            const dietary=person.querySelector('.dietary-field');
+            dietary.hidden=!active;
+            if(!active) dietary.querySelector('input').value='';
+            const name=person.querySelector('.extra-name-field');
+            if(name){name.hidden=!active;name.querySelector('input').required=active;if(!active)name.querySelector('input').value='';}
+          };
+          form.addEventListener('change',event=>{if(event.target.matches('[name$="-attending"],[name$="-used"]'))updatePerson(event.target);});
+          form.querySelectorAll('[name$="-attending"]').forEach(select=>updatePerson(select));
+          form.querySelectorAll('[name$="-used"]').forEach(input=>updatePerson(input));
+          form.hidden=false; message.textContent=data.response?'You can update your household’s RSVP below.':'Please reply for everyone on your invitation.';
+        }).catch(error=>{message.textContent=error.message;});
+      form.addEventListener('submit',async event=>{
+        event.preventDefault(); const value=name=>form.elements[name]?.value?.trim() || '';
+        if(!form.reportValidity()){message.textContent='Please choose an attendance response for every invited guest and check any guest names.';message.focus();return;}
+        const replies=Array.from(guestsNode.querySelectorAll('fieldset')).map((_,i)=>{const attending=value(`guest-${i}-attending`)==='yes';return {attending,dietary:attending?value(`guest-${i}-dietary`):''};});
+        const extras=Array.from(extrasNode.querySelectorAll('fieldset')).map((_,i)=>{const name=value(`extra-${i}-name`);return {name,attending:Boolean(name),dietary:name?value(`extra-${i}-dietary`):''};});
+        message.textContent='Saving your reply…';saveButton.disabled=true;
+        try{const response=await fetch('/api/rsvp',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,guests:replies,extras})});const data=await response.json();if(!response.ok)throw new Error(data.error || 'Could not save your reply.');message.textContent='Thank you. Your RSVP has been saved.';message.focus();showToast('Your RSVP has been saved.');}
+        catch(error){message.textContent=error.message;message.focus();showToast(error.message,true);}
+        finally{saveButton.disabled=false;}
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -2,13 +2,6 @@
 # For Cloudflare Tunnel: cloudflared will point to localhost:8080
 
 :80 {
-    # Root directory for static files
-    root * /srv/wedding
-    file_server
-
-    # Try index.html for directory requests
-    try_files {path} /index.html
-
     # Security Headers
     header {
         # Prevent clickjacking
@@ -30,15 +23,21 @@
         -Server
     }
 
-    # Future: RSVP API backend (uncomment when ready)
-    # handle_path /api/* {
-    #     reverse_proxy localhost:3000
-    # }
+    # API and admin requests go to the private RSVP service. Tokens are sent in
+    # request bodies or URL fragments, never in access-logged request paths.
+    handle /api/* {
+        reverse_proxy rsvp:3000
+    }
 
-    # Future: Admin panel (consider Cloudflare Access for protection)
-    # handle_path /admin/* {
-    #     reverse_proxy localhost:3000
-    # }
+    handle /admin* {
+        reverse_proxy rsvp:3000
+    }
+
+    handle {
+        root * /srv/wedding
+        try_files {path} /index.html
+        file_server
+    }
 
     # Logging
     log {

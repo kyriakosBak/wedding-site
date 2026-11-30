@@ -1,7 +1,24 @@
 services:
+  rsvp:
+    image: ghcr.io/kyriakosbak/wedding-rsvp:latest
+    build:
+      context: ./rsvp
+      dockerfile: Dockerfile
+    container_name: wedding-rsvp
+    restart: unless-stopped
+    environment:
+      RSVP_ADMIN_USER: ${RSVP_ADMIN_USER:?Set RSVP_ADMIN_USER in .env}
+      RSVP_ADMIN_PASSWORD: ${RSVP_ADMIN_PASSWORD:?Set RSVP_ADMIN_PASSWORD in .env}
+      RSVP_DB: /data/rsvp.sqlite3
+    volumes:
+      - rsvp-data:/data
+    networks:
+      - wedding-net
+
   caddy:
     build: .
     image: ghcr.io/kyriakosbak/wedding-site:latest
+    build: .
     container_name: wedding-caddy
     restart: unless-stopped
     ports:
@@ -12,3 +29,6 @@ services:
 networks:
   wedding-net:
     driver: bridge
+
+volumes:
+  rsvp-data:
