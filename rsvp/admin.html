@@ -41,7 +41,21 @@
     }
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const urlFor=token=>`${location.origin}/rsvp.html#invite=${encodeURIComponent(token)}`;
-    function linkMarkup(token){const url=urlFor(token);return `<p class="link"><b>Full invitation link:</b> <a href="${esc(url)}">${esc(url)}</a><br><b>Invite token:</b> <code>${esc(token)}</code></p>`;}
+    function linkMarkup(token){const url=urlFor(token);return `<p class="link"><b>Full invitation link:</b> <a href="${esc(url)}">${esc(url)}</a> <button type="button" class="copy-link" data-url="${esc(url)}">Copy link</button><br><b>Invite token:</b> <code>${esc(token)}</code></p>`;}
+    async function copyText(text){
+      if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return;}
+      const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.top='-1000px';
+      document.body.appendChild(area);area.select();
+      const ok=document.execCommand('copy');area.remove();
+      if(!ok)throw new Error('Copy failed');
+    }
+    document.addEventListener('click',async event=>{
+      const button=event.target.closest('.copy-link');if(!button)return;
+      const original=button.textContent;
+      try{await copyText(button.dataset.url);button.textContent='Copied!';}
+      catch(error){button.textContent='Copy failed';}
+      setTimeout(()=>{button.textContent=original;},2000);
+    });
     const guestMarkup=(name='',answer={})=>`<div class="guest-row invitee"><div class="guest-fields"><label>Guest name<input class="guest-name" value="${esc(name)}" maxlength="100"></label><label>Attendance<select class="attendance"><option value="">No reply</option><option value="yes" ${answer.attending===true?'selected':''}>Accepts</option><option value="no" ${answer.attending===false && answer.attending!==undefined?'selected':''}>Declines</option></select></label><label>Dietary restrictions<input class="dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div><button type="button" class="remove-guest danger">Remove guest</button></div>`;
     const extraMarkup=(answer={})=>`<div class="guest-row extra"><div class="extra-fields"><label>Additional guest name<input class="extra-name" value="${esc(answer.name||'')}" maxlength="100"></label><label>Dietary restrictions<input class="extra-dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div></div>`;
     async function refresh(){
@@ -50,7 +64,7 @@
       if(!rows.length){list.innerHTML='<p>No invitations created yet.</p>';return;}
       list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
         const response=row.response||{};
-        return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td><button type="button" class="toggle">Edit</button></td></tr>
+        return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td>${row.token&&!row.revoked?`<button type="button" class="copy-link" data-url="${esc(urlFor(row.token))}">Copy link</button> `:''}<button type="button" class="toggle">Edit</button></td></tr>
         <tr class="editor-row" data-for="${row.id}" hidden><td colspan="5"><section class="editor" data-had-response="${row.response?'1':''}">
           <div class="editor-grid"><label>Household name<input class="label" value="${esc(row.label)}" maxlength="120"></label><label>Additional guest slots<input class="slots" type="number" min="0" max="20" value="${row.extra_slots}"></label></div>
           <h3>Invited guests and replies</h3><p class="muted">Keep each reply with its guest when renaming or removing invitees. Saving reply details requires Accepts or Declines for every invited guest.</p>
