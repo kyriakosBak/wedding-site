@@ -554,6 +554,8 @@
       color: var(--color-gold); border-bottom: 1px solid var(--color-gold-highlight);
       padding-bottom: 1px;
     }
+    a.detail-note { text-decoration: none; }
+    a.detail-note:hover { color: var(--color-primary); border-color: var(--color-primary); }
     @media (max-width: 768px) {
       .details-grid { grid-template-columns: 1fr; }
     }
@@ -771,8 +773,8 @@
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
           </svg>
           <h3>Where</h3>
-            <p>Thessaloniki, Greece<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">Venue details with invitation</span></p>
-          <span class="detail-note">Directions to follow</span>
+            <p>Villa Cortenza<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">Thermi, Thessaloniki 570 01, Greece</span></p>
+          <a class="detail-note" href="https://maps.app.goo.gl/7m5YqE9k7UUsHbLNA" target="_blank" rel="noopener">Get directions</a>
         </div>
         <div class="detail-card">
           <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -826,7 +828,7 @@
         'DTEND:20270828T020000',
         'SUMMARY:Kyriakos & Mika - Wedding',
         'DESCRIPTION:Join us for our wedding celebration!',
-        'LOCATION:Thessaloniki\\, Greece',
+        'LOCATION:Villa Cortenza\\, Thermi\\, Thessaloniki 570 01\\, Greece',
         'END:VEVENT',
         'END:VCALENDAR'
       ].join('\r\n');

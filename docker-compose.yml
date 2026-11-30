@@ -1,5 +1,6 @@
 services:
   caddy:
+    build: .
     image: ghcr.io/kyriakosbak/wedding-site:latest
     container_name: wedding-caddy
     restart: unless-stopped
