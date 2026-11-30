@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wedding RSVP Admin</title>
+  <style>
+    :root{color-scheme:light;--ink:#2a2318;--muted:#6b5f4e;--paper:#f5f1ea;--white:#fffdf9;--line:#cec7b8;--green:#5c7a5e;--red:#954d43}
+    *{box-sizing:border-box}body{font:16px system-ui,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:var(--ink);background:var(--paper)}
+    h1,h2,h3{font-family:Georgia,serif;font-weight:400}form,.panel{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:1rem 0}
+    label{display:block;margin:.6rem 0}input,textarea,select,button{font:inherit;padding:.55rem;border:1px solid #b9ad9a;border-radius:5px}input,textarea,select{width:100%;background:white}textarea{min-height:5rem}button{cursor:pointer;background:var(--green);color:white;border:0;margin:.25rem}.danger{background:var(--red)}.muted{color:var(--muted)}.link{overflow-wrap:anywhere}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line);border-radius:10px}.table{width:100%;border-collapse:collapse;min-width:680px}.table th,.table td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line);vertical-align:top}.table th{background:#eee8dc;font-weight:600}.table tr:last-child td{border-bottom:0}.table button{white-space:nowrap}.editor-row td{padding:0}.editor{padding:1rem;background:#fffaf1}.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.guest-row{border:1px solid var(--line);border-radius:8px;padding:.75rem;margin:.65rem 0;background:var(--white)}.guest-fields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(130px,.6fr) minmax(180px,1.2fr);gap:.5rem;align-items:end}.extra-fields{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.actions button{margin:.25rem 0}.message{color:var(--muted)}.status{white-space:nowrap}.link-details{margin:.5rem 0}.link-details summary{cursor:pointer;color:var(--green)}
+    @media(max-width:700px){body{margin:1rem auto}.editor-grid,.guest-fields,.extra-fields{grid-template-columns:1fr}.table th,.table td{padding:.55rem}}
+  </style>
+</head>
+<body>
+  <h1>Wedding RSVP</h1>
+  <p class="muted">Invitation links contain private access tokens. Share them privately.</p>
+  <p><a href="/api/admin/export.csv">Download RSVP CSV</a></p>
+  <form id="create">
+    <h2>Create an invitation</h2>
+    <label>Household name<input name="label" required maxlength="120" placeholder="The Papadopoulos family"></label>
+    <label>Invited guest names (one per line)<textarea name="guests" required placeholder="Alex Papadopoulos&#10;Maria Papadopoulos"></textarea></label>
+    <label>Additional guest slots<input name="extra_slots" type="number" min="0" max="20" value="0"></label>
+    <button>Create invitation</button><div id="new-result" role="status"></div>
+  </form>
+  <form id="import">
+    <h2>Import households from CSV</h2>
+    <p>Use one row per guest with the headers <code>household,guest,extra_slots</code>. Use the same household label on its rows and the same extra slot count. Excel files should be saved as CSV first. The whole file is checked before any invitations are created.</p>
+    <p><a href="/guest-import-template.csv" download>Download CSV template</a></p>
+    <label>CSV file<input name="file" type="file" accept=".csv,text/csv" required></label>
+    <button>Import CSV</button><div id="import-result" role="status"></div>
+  </form>
+  <div class="toolbar"><h2>Invitations and replies</h2><span id="count" class="muted"></span></div>
+  <div id="list">Loading…</div>
+  <script>
+    const list=document.getElementById('list');
+    async function api(url,options={}){
+      const headers={...(options.headers||{})}; if(options.body && typeof options.body==='string')headers['Content-Type']='application/json';
+      const response=await fetch(url,{...options,headers}); const type=response.headers.get('content-type')||'';
+      if(!response.ok)throw new Error(type.includes('json')?(await response.json()).error:'Request failed');
+      return type.includes('json')?response.json():response;
+    }
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const urlFor=token=>`${location.origin}/rsvp.html#invite=${encodeURIComponent(token)}`;
+    function linkMarkup(token){const url=urlFor(token);return `<p class="link"><b>Full invitation link:</b> <a href="${esc(url)}">${esc(url)}</a> <button type="button" class="copy-link" data-url="${esc(url)}">Copy link</button><br><b>Invite token:</b> <code>${esc(token)}</code></p>`;}
+    async function copyText(text){
+      if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return;}
+      const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.top='-1000px';
+      document.body.appendChild(area);area.select();
+      const ok=document.execCommand('copy');area.remove();
+      if(!ok)throw new Error('Copy failed');
+    }
+    document.addEventListener('click',async event=>{
+      const button=event.target.closest('.copy-link');if(!button)return;
+      const original=button.textContent;
+      try{await copyText(button.dataset.url);button.textContent='Copied!';}
+      catch(error){button.textContent='Copy failed';}
+      setTimeout(()=>{button.textContent=original;},2000);
+    });
+    const guestMarkup=(name='',answer={})=>`<div class="guest-row invitee"><div class="guest-fields"><label>Guest name<input class="guest-name" value="${esc(name)}" maxlength="100"></label><label>Attendance<select class="attendance"><option value="">No reply</option><option value="yes" ${answer.attending===true?'selected':''}>Accepts</option><option value="no" ${answer.attending===false && answer.attending!==undefined?'selected':''}>Declines</option></select></label><label>Dietary restrictions<input class="dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div><button type="button" class="remove-guest danger">Remove guest</button></div>`;
+    const extraMarkup=(answer={})=>`<div class="guest-row extra"><div class="extra-fields"><label>Additional guest name<input class="extra-name" value="${esc(answer.name||'')}" maxlength="100"></label><label>Dietary restrictions<input class="extra-dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div></div>`;
+    async function refresh(){
+      const rows=await api('/api/admin/invitations');
+      document.getElementById('count').textContent=`${rows.length} household${rows.length===1?'':'s'}`;
+      if(!rows.length){list.innerHTML='<p>No invitations created yet.</p>';return;}
+      list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
+        const response=row.response||{};
+        return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td>${row.token&&!row.revoked?`<button type="button" class="copy-link" data-url="${esc(urlFor(row.token))}">Copy link</button> `:''}<button type="button" class="toggle">Edit</button></td></tr>
+        <tr class="editor-row" data-for="${row.id}" hidden><td colspan="5"><section class="editor" data-had-response="${row.response?'1':''}">
+          <div class="editor-grid"><label>Household name<input class="label" value="${esc(row.label)}" maxlength="120"></label><label>Additional guest slots<input class="slots" type="number" min="0" max="20" value="${row.extra_slots}"></label></div>
+          <h3>Invited guests and replies</h3><p class="muted">Keep each reply with its guest when renaming or removing invitees. Saving reply details requires Accepts or Declines for every invited guest.</p>
+          <div class="invitees">${row.guests.map((name,i)=>guestMarkup(name,(response.guests||[])[i]||{})).join('')}</div><button type="button" class="add-guest">Add invited guest</button>
+          <h3>Additional guest replies</h3><div class="extras">${Array.from({length:row.extra_slots},(_,i)=>extraMarkup((response.extras||[])[i]||{})).join('')}</div>
+          <label><input class="has-response" type="checkbox" ${row.response?'checked':''} style="width:auto"> Save edited reply details</label>
+          ${row.token?`<details class="link-details"><summary>Show invitation link and token</summary>${linkMarkup(row.token)}</details>`:'<p class="muted">No recoverable link is stored for this invitation.</p>'}
+          <div class="actions"><button type="button" class="save">Save changes</button><button type="button" class="link-button">${row.token?'Replace invitation link':'Generate invitation link'}</button>${!row.revoked?'<button type="button" class="revoke danger">Revoke link</button>':''}<button type="button" class="delete danger">Permanently delete</button><span class="message" role="status"></span></div>
+        </section></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+      list.querySelectorAll('.toggle').forEach(button=>button.onclick=()=>{const row=button.closest('.summary-row'),editor=list.querySelector(`.editor-row[data-for="${row.dataset.id}"]`);editor.hidden=!editor.hidden;button.textContent=editor.hidden?'Edit':'Close';});
+      list.querySelectorAll('.add-guest').forEach(button=>button.onclick=()=>{const editor=button.closest('.editor');editor.querySelector('.invitees').insertAdjacentHTML('beforeend',guestMarkup());});
+      list.querySelectorAll('.remove-guest').forEach(button=>button.onclick=()=>{const editor=button.closest('.editor'),guests=editor.querySelectorAll('.invitee');if(guests.length<=1){editor.querySelector('.message').textContent='An invitation needs at least one invited guest.';return;}button.closest('.invitee').remove();});
+      list.querySelectorAll('.slots').forEach(input=>input.onchange=()=>{const editor=input.closest('.editor'),container=editor.querySelector('.extras'),count=Math.max(0,Math.min(20,Number(input.value)||0));input.value=count;const current=[...container.querySelectorAll('.extra')].map(node=>({name:node.querySelector('.extra-name').value,dietary:node.querySelector('.extra-dietary').value}));container.innerHTML=Array.from({length:count},(_,i)=>extraMarkup(current[i]||{})).join('');});
+      list.querySelectorAll('.save').forEach(button=>button.onclick=async()=>{
+        const editor=button.closest('.editor'),id=Number(button.closest('.editor-row').dataset.for),message=editor.querySelector('.message');
+        try{
+          const invitees=[...editor.querySelectorAll('.invitee')];if(!invitees.length)throw new Error('An invitation needs at least one invited guest.');
+          const guests=invitees.map(node=>node.querySelector('.guest-name').value.trim());
+          const hasResponse=editor.querySelector('.has-response').checked;
+          if(editor.dataset.hadResponse==='1'&&!hasResponse&&!confirm('Clear this household’s saved RSVP? This cannot be undone.'))return;
+          const response=hasResponse?{guests:invitees.map(node=>({attending:node.querySelector('.attendance').value==='yes',dietary:node.querySelector('.dietary').value})),extras:[...editor.querySelectorAll('.extra')].map(node=>({name:node.querySelector('.extra-name').value,dietary:node.querySelector('.extra-dietary').value}))}:null;
+          if(hasResponse&&invitees.some(node=>!node.querySelector('.attendance').value))throw new Error('Choose Accepts or Declines for every guest reply, or uncheck “Save edited reply details”.');
+          await api('/api/admin/invitations',{method:'PUT',body:JSON.stringify({id,label:editor.querySelector('.label').value,guests,extra_slots:Number(editor.querySelector('.slots').value),response})});await refresh();
+        }catch(error){message.textContent=error.message;}
+      });
+      list.querySelectorAll('.link-button').forEach(button=>button.onclick=async()=>{
+        const id=Number(button.closest('.editor-row').dataset.for),message=button.closest('.editor').querySelector('.message');
+        if(!confirm('Generate a new link? The old invitation link will stop working.'))return;
+        try{const result=await api('/api/admin/invitations/link',{method:'POST',body:JSON.stringify({id})});await refresh();const row=list.querySelector(`.summary-row[data-id="${id}"]`),editor=list.querySelector(`.editor-row[data-for="${id}"]`);editor.hidden=false;row.querySelector('.toggle').textContent='Close';editor.querySelector('.link-details').open=true;editor.querySelector('.link-details').innerHTML=`<summary>Show invitation link and token</summary>${linkMarkup(result.token)}`;}
+        catch(error){message.textContent=error.message;}
+      });
+      list.querySelectorAll('.revoke').forEach(button=>button.onclick=async()=>{
+        const editor=button.closest('.editor'),id=button.closest('.editor-row').dataset.for;
+        if(!confirm('Revoke this household invitation link?'))return;
+        try{await api('/api/admin/invitations',{method:'DELETE',headers:{'X-Invitation-Id':id}});await refresh();}
+        catch(error){editor.querySelector('.message').textContent=error.message;}
+      });
+      list.querySelectorAll('.delete').forEach(button=>button.onclick=async()=>{
+        const editor=button.closest('.editor'),id=button.closest('.editor-row').dataset.for;
+        if(!confirm(`Permanently delete this household and all of its RSVP data? This cannot be undone.`))return;
+        try{await api('/api/admin/invitations/permanent-delete',{method:'DELETE',headers:{'X-Invitation-Id':id}});await refresh();}
+        catch(error){editor.querySelector('.message').textContent=error.message;}
+      });
+    }
+    document.getElementById('create').onsubmit=async event=>{
+      event.preventDefault();const form=event.currentTarget,out=document.getElementById('new-result');
+      try{const created=await api('/api/admin/invitations',{method:'POST',body:JSON.stringify({label:form.label.value,guests:form.guests.value.split('\n').map(x=>x.trim()).filter(Boolean),extra_slots:Number(form.extra_slots.value)})});out.innerHTML=linkMarkup(created.token);form.reset();form.extra_slots.value=0;await refresh();}
+      catch(error){out.textContent=error.message;}
+    };
+    document.getElementById('import').onsubmit=async event=>{
+      event.preventDefault();const form=event.currentTarget,out=document.getElementById('import-result');
+      try{const file=form.file.files[0];if(!file)throw new Error('Choose a CSV file.');const result=await api('/api/admin/invitations/import',{method:'POST',body:JSON.stringify({csv:await file.text()})});out.innerHTML=`Imported ${result.created.length} households:<br>${result.created.map(row=>`${esc(row.label)} — ${linkMarkup(row.token)}`).join('<br>')}`;form.reset();await refresh();}
+      catch(error){out.textContent=error.message;}
+    };
+    refresh().catch(error=>{list.textContent=error.message;});
+  </script>
+</body>
+</html>

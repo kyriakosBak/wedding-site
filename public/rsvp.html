@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>RSVP · Kyriakos &amp; Mika</title>
+  <style>
+    :root{color-scheme:light;--ink:#332c22;--muted:#746a5b;--gold:#9a7847;--line:#d8d0c3;--paper:#fbf9f5;--white:#fffdfa}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Georgia,serif}
+    header,main,footer{width:min(760px,calc(100% - 2rem));margin:auto}header{text-align:center;padding:1.5rem 0 .5rem}
+    header a{color:var(--gold);text-decoration:none;letter-spacing:.08em;font-size:.8rem;text-transform:uppercase}
+    main{padding:1.5rem 0 4rem}#message{text-align:center;color:var(--muted);min-height:2rem}
+    #household{text-align:center;color:var(--gold);font-style:italic;font-size:1.25rem}
+    fieldset{border:1px solid var(--line);border-radius:8px;background:var(--white);padding:1rem 1.25rem;margin:1rem 0}
+    legend{padding:0 .5rem;font-size:1.2rem;font-style:italic}label{display:block;margin:.8rem 0;color:var(--muted)}
+    input,select,textarea{display:block;width:100%;padding:.7rem;margin-top:.3rem;border:1px solid var(--line);border-radius:4px;background:white;color:var(--ink);font:inherit}
+    input[type=checkbox]{display:inline-block;width:auto;margin:0 .5rem 0 0;vertical-align:middle}
+    button{display:block;margin:1.5rem auto;padding:.8rem 2rem;border:0;border-radius:3px;background:#64795e;color:white;font:inherit;cursor:pointer}
+    button:disabled{opacity:.65;cursor:wait}
+    #toast{position:fixed;left:50%;bottom:1.5rem;z-index:10;max-width:calc(100% - 2rem);padding:.8rem 1.2rem;border-radius:6px;background:#332c22;color:#fffdfa;box-shadow:0 4px 18px #332c2233;text-align:center;opacity:0;transform:translate(-50%,1rem);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+    #toast.visible{opacity:1;transform:translate(-50%,0)}#toast.error{background:#8b3f35}
+    @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+    /* Invitation reveal */
+    #invitation{transition:opacity .3s ease,transform .3s ease}
+    #invitation.leaving{opacity:0;transform:translateY(-8px);pointer-events:none}
+    body.locked{overflow:hidden}
+    .envelope{position:relative;width:min(560px,100%);min-height:clamp(320px,72vw,380px);margin:1rem auto 0;perspective:1200px}
+    .envelope-body{position:absolute;inset:0;border:1px solid var(--line);border-radius:8px;background:linear-gradient(#f6efe3,#efe4d2);box-shadow:0 18px 40px #332c2214}
+    .flap{position:absolute;left:0;right:0;top:0;height:56%;z-index:3;background:linear-gradient(#f1e5d2,#e4d3b6);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;backface-visibility:hidden;filter:drop-shadow(0 3px 4px #332c2233);transition:transform .8s cubic-bezier(.2,.7,.3,1)}
+    .open .flap{transform:rotateX(-178deg);z-index:1}
+    .seal,.seal-fallback{position:absolute;left:50%;top:52%;z-index:4;width:76px;height:76px;transform:translate(-50%,-50%);transition:opacity .3s ease,transform .4s ease}
+    .seal{object-fit:contain}
+    .seal-fallback{display:grid;place-content:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a85a4d,#793a32);color:#f8e9dd;font-size:1rem;letter-spacing:.04em;box-shadow:0 3px 9px #332c2233,inset 0 0 0 3px #ffffff26}
+    .open .seal,.open .seal-fallback{opacity:0;transform:translate(-50%,-50%) scale(1.35) rotate(-8deg)}
+    .envelope-label{position:absolute;left:1rem;right:1rem;bottom:1.1rem;z-index:4;text-align:center;transition:opacity .25s ease}
+    .open .envelope-label{opacity:0}
+    .label-kicker{display:block;color:var(--gold);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase}
+    .label-for{display:block;margin:.35rem 0;font-size:clamp(1.25rem,4vw,1.6rem);font-style:italic;line-height:1.3}
+    .label-hint{display:block;color:var(--muted);font-size:.85rem}
+    .open-button{position:absolute;inset:0;z-index:5;margin:0;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
+    .open-button:disabled{cursor:progress}
+    .open-button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+    .invitation-card{display:none}
+    .unfolded .envelope{display:none}
+    #invitation.unfolded{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(.6rem,2vh,1.1rem);padding:max(.9rem,env(safe-area-inset-top)) .75rem max(.9rem,env(safe-area-inset-bottom));background:var(--paper);overflow:hidden}
+    #invitation.unfolded::before{content:"";position:absolute;inset:-12%;z-index:0;background:#e9ddc9 url("assets/invitation-card.jpg") center/cover no-repeat;filter:blur(20px) saturate(.8);opacity:.5;transform:scale(1.05)}
+    #invitation.unfolded::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(#fbf9f54d,#fbf9f5a8)}
+    .unfolded .invitation-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(.6rem,2vh,1.1rem);width:min(100%,560px);max-height:100%;min-height:0;position:relative;z-index:1;animation:unfold .7s cubic-bezier(.2,.7,.3,1) both}
+    .unfolded .sheet{width:min(100%,560px,max(200px,calc((100svh - 12rem) * .7071)));flex:0 0 auto}
+    .unfolded .card-actions{padding:0}
+    .unfolded #reply-button{margin:0}
+    .sheet{display:block;position:relative;aspect-ratio:210/297;margin:0;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:4px;background:var(--white);box-shadow:0 16px 42px #332c221f;font:inherit;color:inherit;cursor:pointer;transition:border-color .2s ease,box-shadow .2s ease,transform .1s ease}
+    @media(hover:hover){.sheet:hover{border-color:#c8b48c;box-shadow:0 20px 52px #332c2238}}
+    .sheet:active{transform:translateY(1px)}
+    .sheet:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+    .sheet-art{display:block;width:100%;height:100%;object-fit:cover}
+    .sheet-fallback{position:absolute;inset:0;display:grid;place-content:center;gap:.5rem;padding:2rem;text-align:center;background:linear-gradient(#f7f1e6,#ece0cd)}
+    .fallback-kicker{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+    .fallback-date{color:var(--muted);font-size:.95rem}
+    .fallback-note{font-style:italic;font-size:1.4rem}
+    .card-actions{display:grid;justify-items:center;padding:1.15rem .4rem 0;text-align:center}
+    .card-for{font-size:1.1rem;font-style:italic;color:var(--gold)}
+    .card-guests{margin:.15rem 0 0;color:var(--muted);font-size:.9rem}
+    .card-note{margin:.5rem 0 0;color:var(--muted);font-size:.9rem}
+    .card-note:empty{display:none}
+    #reply-button{margin:.9rem auto 0}
+    @keyframes unfold{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+    .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+    #message:empty{display:none}
+    @media(prefers-reduced-motion:reduce){.flap,.seal,.seal-fallback,.envelope-label,.invitation-card,#invitation{transition:none!important}.unfolded .invitation-card{animation:none!important}}
+    @media(max-height:600px){#invitation.unfolded{gap:.5rem;padding:.5rem .75rem}.unfolded .sheet{width:min(100%,560px,max(140px,calc((100svh - 9rem) * .7071)))}.unfolded .card-guests{display:none}.unfolded .card-for{font-size:1rem}.unfolded #reply-button{padding:.6rem 1.4rem}}
+    [hidden]{display:none!important}footer{text-align:center;padding:0 0 2.5rem;color:var(--muted);font-size:.85rem}
+    footer a{display:inline-block;padding:.6rem 1.4rem;border:1px solid var(--line);border-radius:999px;color:var(--gold);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;background:var(--white);transition:color .2s ease,border-color .2s ease,background .2s ease}
+    @media(hover:hover){footer a:hover{color:var(--ink);border-color:var(--gold);background:#fffaf1}}
+    footer a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  </style>
+</head>
+<body>
+  <header><a href="/">Kyriakos &amp; Mika · 27 August 2027</a></header>
+  <main>
+    <section id="invitation" hidden>
+      <div class="envelope">
+        <span class="envelope-body" aria-hidden="true"></span>
+        <span class="flap" aria-hidden="true"></span>
+        <span class="seal-fallback" aria-hidden="true">K&amp;M</span>
+        <img class="seal" alt="" hidden>
+        <div class="envelope-label">
+          <span class="label-kicker">You’re invited</span>
+          <span class="label-for" id="invitation-for">Preparing your invitation…</span>
+          <span class="label-hint" id="invitation-hint">Tap to open</span>
+        </div>
+        <button type="button" class="open-button" id="open-invitation" aria-expanded="false" aria-controls="invitation-card" disabled>
+          <span class="visually-hidden">Open your invitation</span>
+        </button>
+      </div>
+      <div class="invitation-card" id="invitation-card" inert>
+        <button type="button" class="sheet" aria-label="Open the RSVP form">
+          <img class="sheet-art" alt="Wedding invitation">
+          <span class="sheet-fallback" hidden>
+            <span class="fallback-kicker">Kyriakos &amp; Mika</span>
+            <span class="fallback-date">27 August 2027 · Thessaloniki</span>
+            <span class="fallback-note">You are invited</span>
+          </span>
+        </button>
+        <div class="card-actions">
+          <p class="card-for" id="card-for"></p>
+          <p class="card-guests" id="card-guests"></p>
+          <p class="card-note" id="card-note"></p>
+          <button type="button" id="reply-button">Open the RSVP form</button>
+        </div>
+      </div>
+    </section>
+    <p id="message" role="status" aria-live="polite" tabindex="-1"></p>
+    <section id="rsvp-panel" hidden>
+      <form id="rsvp-form">
+        <p id="household"></p><div id="guests"></div><div id="extras"></div>
+        <button id="save-button" type="submit">Save RSVP</button>
+      </form>
+    </section>
+  </main>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <footer><a href="/">Back to the wedding site</a></footer>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const token = params.get('invite');
+      const wantsForm = params.get('view') === 'rsvp';
+      const form = document.getElementById('rsvp-form');
+      const message = document.getElementById('message');
+      const saveButton = document.getElementById('save-button');
+      const toast = document.getElementById('toast');
+      let toastTimer;
+      const showToast = (text, isError=false) => {
+        toast.textContent=text;
+        toast.classList.toggle('error',isError);
+        toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer=setTimeout(()=>toast.classList.remove('visible'),4000);
+      };
+      const household = document.getElementById('household');
+      const guestsNode = document.getElementById('guests');
+      const extrasNode = document.getElementById('extras');
+      const invitation = document.getElementById('invitation');
+      const openButton = document.getElementById('open-invitation');
+      const card = document.getElementById('invitation-card');
+      const replyButton = document.getElementById('reply-button');
+      const panel = document.getElementById('rsvp-panel');
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const siteHeader = document.querySelector('header');
+      const siteFooter = document.querySelector('footer');
+      let hasReply = false;
+      const seal = document.querySelector('.seal');
+      const sealFallback = document.querySelector('.seal-fallback');
+      seal.onerror = () => seal.remove();
+      seal.onload = () => { sealFallback.hidden = true; };
+      seal.src = 'assets/wax-seal.png';
+      seal.hidden = false;
+      const art = document.querySelector('.sheet-art');
+      const artFallback = document.querySelector('.sheet-fallback');
+      art.onerror = () => { art.remove(); artFallback.hidden = false; };
+      art.src = 'assets/invitation-card.jpg';
+      if (!token) { message.textContent = 'Your personal invitation link will open your RSVP form.'; return; }
+      const openInvitation = () => {
+        if (openButton.disabled) return;
+        invitation.classList.add('open');
+        openButton.setAttribute('aria-expanded', 'true');
+        openButton.disabled = true;
+        openButton.style.pointerEvents = 'none';
+        setTimeout(() => {
+          invitation.classList.add('unfolded');
+          document.body.classList.add('locked');
+          siteHeader.inert = true;
+          siteFooter.inert = true;
+          card.inert = false;
+          openButton.hidden = true;
+          replyButton.focus({ preventScroll: true });
+        }, reducedMotion.matches ? 0 : 700);
+      };
+      const showForm = () => {
+        invitation.classList.add('leaving');
+        setTimeout(() => {
+          invitation.hidden = true;
+          panel.hidden = false;
+          document.body.classList.remove('locked');
+          siteHeader.inert = false;
+          siteFooter.inert = false;
+          message.textContent = hasReply ? 'You can update your household’s RSVP below.' : 'Please reply for everyone on your invitation.';
+          history.replaceState(null, '', `${location.pathname}${location.search}#invite=${encodeURIComponent(token)}&view=rsvp`);
+          window.scrollTo(0, 0);
+          message.focus({ preventScroll: true });
+        }, reducedMotion.matches ? 0 : 300);
+      };
+      openButton.addEventListener('click', openInvitation);
+      replyButton.addEventListener('click', showForm);
+      document.querySelector('.sheet').addEventListener('click', showForm);
+      if (wantsForm) message.textContent = 'Loading your RSVP form…';
+      else invitation.hidden = false;
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const person = (guest, i, extra=false) => {
+        const key = extra ? `extra-${i}` : `guest-${i}`;
+        const attending = extra ? Boolean(guest.name) : guest.attending === true;
+        return `<fieldset class="person" data-extra="${extra}"><legend>${esc(guest.name || `Additional guest ${i+1}`)}</legend>
+          ${!extra ? `<label>Attendance<select name="${key}-attending" required><option value="">Choose one</option><option value="yes">Joyfully accepts</option><option value="no">Regretfully declines</option></select></label>` : `<label><input type="checkbox" name="${key}-used" ${attending?'checked':''}>We’re using this additional guest slot</label><label class="extra-name-field" ${attending?'':'hidden'}>Guest name<input name="${key}-name" value="${esc(guest.name)}" maxlength="100" ${attending?'required':''}></label>`}
+          <label class="dietary-field" ${attending?'':'hidden'}>Dietary restrictions (optional; for attendees)<input name="${key}-dietary" value="${esc(guest.dietary)}" maxlength="500"></label></fieldset>`;
+      };
+      fetch('/api/invitation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+        .then(async response => {
+          const data=await response.json(); if(!response.ok) throw new Error(data.error || 'This invitation link is unavailable.');
+          household.textContent=`Invitation for ${data.label}`; const answers=data.response || {};
+          const guestCount=data.guests.length;
+          document.getElementById('invitation-for').textContent=data.label;
+          document.getElementById('card-for').textContent=data.label;
+          document.getElementById('card-guests').textContent=`${guestCount} invited guest${guestCount===1?'':'s'}`;
+          hasReply=Boolean(data.response);
+          if(hasReply){
+            document.getElementById('invitation-hint').textContent='You’ve replied · Tap to update';
+            document.getElementById('card-note').textContent='You have already replied. Open the form to review or update your answers.';
+            replyButton.textContent='Update your RSVP';
+          }
+          openButton.disabled=false;
+          guestsNode.innerHTML=data.guests.map((name,i)=>person({name,...(answers.guests || [])[i]},i)).join('');
+          extrasNode.innerHTML=Array.from({length:data.extra_slots},(_,i)=>person((answers.extras || [])[i] || {},i,true)).join('');
+          (answers.guests || []).forEach((answer,i)=>{const select=form.elements[`guest-${i}-attending`];if(select)select.value=answer.attending?'yes':'no';});
+          const updatePerson = field => {
+            const person=field.closest('.person');
+            const extra=person.dataset.extra==='true';
+            const active=extra ? field.checked : field.value==='yes';
+            const dietary=person.querySelector('.dietary-field');
+            dietary.hidden=!active;
+            if(!active) dietary.querySelector('input').value='';
+            const name=person.querySelector('.extra-name-field');
+            if(name){name.hidden=!active;name.querySelector('input').required=active;if(!active)name.querySelector('input').value='';}
+          };
+          form.addEventListener('change',event=>{if(event.target.matches('[name$="-attending"],[name$="-used"]'))updatePerson(event.target);});
+          form.querySelectorAll('[name$="-attending"]').forEach(select=>updatePerson(select));
+          form.querySelectorAll('[name$="-used"]').forEach(input=>updatePerson(input));
+          if(wantsForm){
+            message.textContent=hasReply?'You can update your household’s RSVP below.':'Please reply for everyone on your invitation.';
+            panel.hidden=false;
+          }
+        }).catch(error=>{invitation.hidden=true; panel.hidden=true; message.textContent=error.message;});
+      form.addEventListener('submit',async event=>{
+        event.preventDefault(); const value=name=>form.elements[name]?.value?.trim() || '';
+        if(!form.reportValidity()){message.textContent='Please choose an attendance response for every invited guest and check any guest names.';message.focus();return;}
+        const replies=Array.from(guestsNode.querySelectorAll('fieldset')).map((_,i)=>{const attending=value(`guest-${i}-attending`)==='yes';return {attending,dietary:attending?value(`guest-${i}-dietary`):''};});
+        const extras=Array.from(extrasNode.querySelectorAll('fieldset')).map((_,i)=>{const name=value(`extra-${i}-name`);return {name,attending:Boolean(name),dietary:name?value(`extra-${i}-dietary`):''};});
+        message.textContent='Saving your reply…';saveButton.disabled=true;
+        try{const response=await fetch('/api/rsvp',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,guests:replies,extras})});const data=await response.json();if(!response.ok)throw new Error(data.error || 'Could not save your reply.');message.textContent='Thank you. Your RSVP has been saved.';message.focus();showToast('Your RSVP has been saved.');}
+        catch(error){message.textContent=error.message;message.focus();showToast(error.message,true);}
+        finally{saveButton.disabled=false;}
+      });
+    })();
+  </script>
+</body>
+</html>

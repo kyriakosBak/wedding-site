@@ -21,7 +21,12 @@ dist/
 # Docker volumes
 caddy_data/
 caddy_config/
+rsvp-data/
+*.sqlite3
+.env
 
 # Private assets
 public/assets/
 
+# Local agent notes (not published)
+AGENTS.local.md

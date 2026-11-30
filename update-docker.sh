@@ -1,3 +1,3 @@
 #!/bin/bash
-docker build -t ghcr.io/kyriakosbak/wedding-site:latest .
-docker push ghcr.io/kyriakosbak/wedding-site:latest
+# Build both images locally for development. Publishing happens in GitHub Actions.
+docker compose build

@@ -560,51 +560,6 @@
       .details-grid { grid-template-columns: 1fr; }
     }
 
-    /* =========================================  RSVP TEASER  ========================================= */
-    .rsvp-section {
-      padding: clamp(var(--space-16), 10vw, var(--space-32)) var(--space-6);
-      text-align: center;
-      position: relative; overflow: hidden;
-    }
-    .rsvp-bg {
-      position: absolute; inset: 0;
-      background:
-        radial-gradient(ellipse 70% 50% at 50% 50%, oklch(from var(--color-primary) l c h / 0.06) 0%, transparent 70%),
-        var(--color-bg);
-      z-index: 0;
-    }
-    .rsvp-content { position: relative; z-index: 1; }
-    .rsvp-section .section-eyebrow {
-      font-size: var(--text-xs); letter-spacing: 0.25em; text-transform: uppercase;
-      color: var(--color-gold); margin-bottom: var(--space-5);
-    }
-    .rsvp-section h2 {
-      font-family: var(--font-display);
-      font-size: var(--text-2xl); font-weight: 400; font-style: italic;
-      color: var(--color-text); margin-bottom: var(--space-5);
-      line-height: 1.2;
-    }
-    .rsvp-section p {
-      font-size: var(--text-base); color: var(--color-text-muted);
-      max-width: 52ch; margin-inline: auto; margin-bottom: var(--space-8); line-height: 1.7;
-    }
-    .rsvp-status {
-      display: inline-flex; align-items: center; gap: var(--space-3);
-      padding: var(--space-3) var(--space-6);
-      background: var(--color-surface-offset);
-      border-radius: var(--radius-full);
-      border: 1px solid var(--color-border);
-      font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase;
-      color: var(--color-text-muted);
-      margin-top: var(--space-6);
-    }
-    .rsvp-status-dot {
-      width: 8px; height: 8px; border-radius: var(--radius-full);
-      background: var(--color-gold);
-      animation: pulse 2s ease-in-out infinite;
-    }
-    @keyframes pulse { 0%, 100% { opacity: 0.4; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1); } }
-
     /* =========================================  FOOTER  ========================================= */
     footer {
       background: var(--color-surface);
@@ -648,7 +603,7 @@
     <ul class="nav-links" role="list">
       <li><a href="#our-story">Our Story</a></li>
       <li><a href="#details">Details</a></li>
-      <li><a href="#rsvp">RSVP</a></li>
+      <li><a href="/rsvp.html">RSVP</a></li>
     </ul>
     <div class="nav-actions">
       <button class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode">
@@ -666,7 +621,7 @@
   <div class="mobile-menu" id="mobile-menu" role="dialog" aria-label="Navigation menu">
     <a href="#our-story" class="mobile-link">Our Story</a>
     <a href="#details" class="mobile-link">Details</a>
-    <a href="#rsvp" class="mobile-link">RSVP</a>
+    <a href="/rsvp.html" class="mobile-link">RSVP</a>
   </div>
 
   <main id="main">
@@ -697,7 +652,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           </button>
           <a href="#details" class="btn-secondary">View Details</a>
-          <p class="btn-note">RSVP opens soon</p>
+          <p class="btn-note">Private invitations</p>
         </div>
       </div>
       <div class="hero-scroll" aria-hidden="true">
@@ -783,23 +738,6 @@
           <h3>Who</h3>
           <p>An intimate celebration with close friends and family.<br><span style="color:var(--color-text-faint);font-size:var(--text-sm);">~100–120 guests</span></p>
           <span class="detail-note">Personal invites</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- RSVP TEASER -->
-    <section class="rsvp-section reveal" id="rsvp" aria-labelledby="rsvp-heading">
-      <div class="rsvp-bg" aria-hidden="true"></div>
-      <div class="rsvp-content">
-        <p class="section-eyebrow">RSVP</p>
-        <h2 id="rsvp-heading">Your presence is<br>our greatest gift.</h2>
-        <p>Formal invitations will be sent with everything you need to confirm your attendance. Each guest will receive a personal invitation link to make the process as smooth as possible.</p>
-        <a href="#rsvp" class="btn-primary" aria-label="RSVP coming soon">
-          RSVP Coming Soon
-        </a>
-        <div class="rsvp-status" aria-live="polite">
-          <div class="rsvp-status-dot" aria-hidden="true"></div>
-          Invitations opening soon
         </div>
       </div>
     </section>

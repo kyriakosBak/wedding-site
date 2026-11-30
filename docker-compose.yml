@@ -1,14 +1,39 @@
 services:
+  rsvp:
+    image: ${WEDDING_RSVP_IMAGE:-ghcr.io/kyriakosbak/wedding-rsvp:latest}
+    build:
+      context: ./rsvp
+      dockerfile: Dockerfile
+    container_name: wedding-rsvp
+    restart: unless-stopped
+    environment:
+      RSVP_ADMIN_USER: ${RSVP_ADMIN_USER:?Set RSVP_ADMIN_USER in .env}
+      RSVP_ADMIN_PASSWORD: ${RSVP_ADMIN_PASSWORD:?Set RSVP_ADMIN_PASSWORD in .env}
+      RSVP_DB: /data/rsvp.sqlite3
+    volumes:
+      - rsvp-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - wedding-net
+
   caddy:
+    image: ${WEDDING_SITE_IMAGE:-ghcr.io/kyriakosbak/wedding-site:latest}
     build: .
-    image: ghcr.io/kyriakosbak/wedding-site:latest
     container_name: wedding-caddy
     restart: unless-stopped
     ports:
-      - "9090:80"
+      - "127.0.0.1:9090:80"
     networks:
       - wedding-net
 
 networks:
   wedding-net:
     driver: bridge
+
+volumes:
+  rsvp-data:
