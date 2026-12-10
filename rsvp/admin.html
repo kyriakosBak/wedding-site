@@ -7,7 +7,7 @@
     :root{color-scheme:light;--ink:#2a2318;--muted:#6b5f4e;--paper:#f5f1ea;--white:#fffdf9;--line:#cec7b8;--green:#5c7a5e;--red:#954d43}
     *{box-sizing:border-box}body{font:16px system-ui,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:var(--ink);background:var(--paper)}
     h1,h2,h3{font-family:Georgia,serif;font-weight:400}form,.panel{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:1rem 0}
-    label{display:block;margin:.6rem 0}input,textarea,select,button{font:inherit;padding:.55rem;border:1px solid #b9ad9a;border-radius:5px}input,textarea,select{width:100%;background:white}textarea{min-height:5rem}button{cursor:pointer;background:var(--green);color:white;border:0;margin:.25rem}.danger{background:var(--red)}.muted{color:var(--muted)}.link{overflow-wrap:anywhere}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line);border-radius:10px}.table{width:100%;border-collapse:collapse;min-width:680px}.table th,.table td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line);vertical-align:top}.table th{background:#eee8dc;font-weight:600}.table tr:last-child td{border-bottom:0}.table button{white-space:nowrap}.editor-row td{padding:0}.editor{padding:1rem;background:#fffaf1}.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.guest-row{border:1px solid var(--line);border-radius:8px;padding:.75rem;margin:.65rem 0;background:var(--white)}.guest-fields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(130px,.6fr) minmax(180px,1.2fr);gap:.5rem;align-items:end}.extra-fields{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.actions button{margin:.25rem 0}.message{color:var(--muted)}.status{white-space:nowrap}.link-details{margin:.5rem 0}.link-details summary{cursor:pointer;color:var(--green)}
+    label{display:block;margin:.6rem 0}input,textarea,select,button{font:inherit;padding:.55rem;border:1px solid #b9ad9a;border-radius:5px}input,textarea,select{width:100%;background:white}textarea{min-height:5rem}button{cursor:pointer;background:var(--green);color:white;border:0;margin:.25rem}.danger{background:var(--red)}.muted{color:var(--muted)}.link{overflow-wrap:anywhere}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line);border-radius:10px}.table{width:100%;border-collapse:collapse;min-width:900px}.table th,.table td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line);vertical-align:top}.table th{background:#eee8dc;font-weight:600}.table tr:last-child td{border-bottom:0}.table button{white-space:nowrap}.editor-row td{padding:0}.editor{padding:1rem;background:#fffaf1}.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.guest-row{border:1px solid var(--line);border-radius:8px;padding:.75rem;margin:.65rem 0;background:var(--white)}.guest-fields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(130px,.6fr) minmax(180px,1.2fr);gap:.5rem;align-items:end}.extra-fields{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.actions button{margin:.25rem 0}.message{color:var(--muted)}.status{white-space:nowrap}.link-details{margin:.5rem 0}.link-details summary{cursor:pointer;color:var(--green)}
     @media(max-width:700px){body{margin:1rem auto}.editor-grid,.guest-fields,.extra-fields{grid-template-columns:1fr}.table th,.table td{padding:.55rem}}
   </style>
 </head>
@@ -30,6 +30,7 @@
     <button>Import CSV</button><div id="import-result" role="status"></div>
   </form>
   <div class="toolbar"><h2>Invitations and replies</h2><span id="count" class="muted"></span></div>
+  <p id="activity" class="muted" role="status"></p>
   <div id="list">Loading…</div>
   <script>
     const list=document.getElementById('list');
@@ -41,7 +42,11 @@
     }
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const urlFor=token=>`${location.origin}/rsvp.html#invite=${encodeURIComponent(token)}`;
-    function linkMarkup(token){const url=urlFor(token);return `<p class="link"><b>Full invitation link:</b> <a href="${esc(url)}">${esc(url)}</a> <button type="button" class="copy-link" data-url="${esc(url)}">Copy link</button><br><b>Invite token:</b> <code>${esc(token)}</code></p>`;}
+    const previewUrlFor=token=>`${urlFor(token)}&preview=1`;
+    const parseDbTime=value=>{if(!value)return null;const date=new Date(`${String(value).replace(' ','T')}Z`);return Number.isNaN(date.getTime())?null:date;};
+    const formatWhen=value=>{const date=parseDbTime(value);return date?date.toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'Never';};
+    const relativeWhen=value=>{const date=parseDbTime(value);if(!date)return 'Never';const minutes=Math.floor((Date.now()-date.getTime())/60000);if(minutes<1)return 'Just now';if(minutes<60)return `${minutes} min ago`;const hours=Math.floor(minutes/60);if(hours<24)return `${hours} hour${hours===1?'':'s'} ago`;const days=Math.floor(hours/24);if(days===1)return 'Yesterday';return days<7?`${days} days ago`:formatWhen(value);};
+    function linkMarkup(token){const url=urlFor(token),preview=previewUrlFor(token);return `<p class="link"><b>Full invitation link:</b> <a href="${esc(preview)}" target="_blank" rel="noopener" title="Open a preview without recording a visit">${esc(url)}</a> <button type="button" class="copy-link" data-url="${esc(url)}">Copy link</button> <span class="muted">(opens as a preview without tracking)</span><br><b>Invite token:</b> <code>${esc(token)}</code></p>`;}
     async function copyText(text){
       if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return;}
       const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.top='-1000px';
@@ -61,12 +66,18 @@
     async function refresh(){
       const rows=await api('/api/admin/invitations');
       document.getElementById('count').textContent=`${rows.length} household${rows.length===1?'':'s'}`;
-      if(!rows.length){list.innerHTML='<p>No invitations created yet.</p>';return;}
-      list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
+      const activity=document.getElementById('activity');
+      const opened=rows.filter(row=>row.last_visited_at);
+      const lastOpened=opened.reduce((latest,row)=>!latest||parseDbTime(row.last_visited_at)>parseDbTime(latest.last_visited_at)?row:latest,null);
+      if(!rows.length){activity.textContent='';list.innerHTML='<p>No invitations created yet.</p>';return;}
+      const awaiting=rows.filter(row=>row.last_visited_at&&!row.response&&!row.revoked).length;
+      activity.textContent=lastOpened?`Last invitation opened: ${formatWhen(lastOpened.last_visited_at)} — ${lastOpened.label}. ${opened.length} of ${rows.length} household${rows.length===1?'':'s'} opened; ${awaiting} opened but not replied.`:'No invitation opens recorded yet.';
+      list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Last opened</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
         const response=row.response||{};
-        return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td>${row.token&&!row.revoked?`<button type="button" class="copy-link" data-url="${esc(urlFor(row.token))}">Copy link</button> `:''}<button type="button" class="toggle">Edit</button></td></tr>
-        <tr class="editor-row" data-for="${row.id}" hidden><td colspan="5"><section class="editor" data-had-response="${row.response?'1':''}">
+        return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status" title="${row.last_visited_at?esc(formatWhen(row.last_visited_at)):'No opens recorded'}">${esc(relativeWhen(row.last_visited_at))}${row.visit_count?` <span class="muted">(${row.visit_count})</span>`:''}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td>${row.token&&!row.revoked?`<button type="button" class="copy-link" data-url="${esc(urlFor(row.token))}">Copy link</button> `:''}<button type="button" class="toggle">Edit</button></td></tr>
+        <tr class="editor-row" data-for="${row.id}" hidden><td colspan="6"><section class="editor" data-had-response="${row.response?'1':''}">
           <div class="editor-grid"><label>Household name<input class="label" value="${esc(row.label)}" maxlength="120"></label><label>Additional guest slots<input class="slots" type="number" min="0" max="20" value="${row.extra_slots}"></label></div>
+          <p class="muted">Recorded opens: ${row.visit_count?`${row.visit_count} · first ${esc(formatWhen(row.first_visited_at))} · last ${esc(formatWhen(row.last_visited_at))}`:'None since tracking began'}</p>
           <h3>Invited guests and replies</h3><p class="muted">Keep each reply with its guest when renaming or removing invitees. Saving reply details requires Accepts or Declines for every invited guest.</p>
           <div class="invitees">${row.guests.map((name,i)=>guestMarkup(name,(response.guests||[])[i]||{})).join('')}</div><button type="button" class="add-guest">Add invited guest</button>
           <h3>Additional guest replies</h3><div class="extras">${Array.from({length:row.extra_slots},(_,i)=>extraMarkup((response.extras||[])[i]||{})).join('')}</div>
