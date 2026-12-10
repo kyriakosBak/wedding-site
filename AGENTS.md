@@ -18,7 +18,7 @@ This repository contains Kyriakos and Mika's wedding announcement site for 27 Au
 
 - The admin creates a household invitation with named guests and 0–20 additional guest slots. Each household gets a unique random invitation link.
 - Guests accept or decline for each named invitee, can add names to the allowed extra slots, and can record dietary restrictions. The same link updates an existing reply.
-- The admin can view and edit invitations and replies, revoke links, and export a CSV.
+- The admin can view and edit invitations and replies, filter and sort the invitation table, revoke links, and export a CSV.
 - A valid invitation fetch records a timestamp in `invitation_visits`; the admin shows last opened overall and per household. Admin previews use `#invite=...&preview=1` and are not recorded. No IP addresses or user agents are stored.
 
 ## Local workflow
