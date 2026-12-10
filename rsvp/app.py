@@ -154,6 +154,12 @@ def db():
     columns = {row[1] for row in conn.execute("PRAGMA table_info(invitations)")}
     if "token" not in columns:
         conn.execute("ALTER TABLE invitations ADD COLUMN token TEXT")
+    conn.execute("""CREATE TABLE IF NOT EXISTS invitation_visits (
+        id INTEGER PRIMARY KEY, invitation_id INTEGER NOT NULL,
+        visited_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""")
+    conn.execute("""CREATE INDEX IF NOT EXISTS idx_invitation_visits_invite
+        ON invitation_visits(invitation_id, visited_at)""")
     return conn
 
 
@@ -168,6 +174,15 @@ def connect():
         raise
     finally:
         conn.close()
+
+
+def record_visit(invitation_id):
+    """Best-effort activity tracking; a failed write must not block an invitation."""
+    try:
+        with connect() as conn:
+            conn.execute("INSERT INTO invitation_visits(invitation_id) VALUES (?)", (invitation_id,))
+    except Exception:
+        traceback.print_exc()
 
 
 def token_hash(token):
@@ -351,10 +366,16 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_admin():
                 return
             with connect() as conn:
-                rows = conn.execute("SELECT * FROM invitations ORDER BY label COLLATE NOCASE").fetchall()
+                rows = conn.execute("""SELECT i.*, MIN(v.visited_at) AS first_visited_at,
+                        MAX(v.visited_at) AS last_visited_at, COUNT(v.id) AS visit_count
+                    FROM invitations i
+                    LEFT JOIN invitation_visits v ON v.invitation_id = i.id
+                    GROUP BY i.id ORDER BY i.label COLLATE NOCASE""").fetchall()
             return self.send_json(200, [{"id": r["id"], "label": r["label"], "guests": json.loads(r["guests"]),
                 "extra_slots": r["extra_slots"], "response": json.loads(r["response"]) if r["response"] else None,
-                "revoked": bool(r["revoked"]), "token": r["token"], "created_at": r["created_at"]} for r in rows])
+                "revoked": bool(r["revoked"]), "token": r["token"], "created_at": r["created_at"],
+                "first_visited_at": r["first_visited_at"], "last_visited_at": r["last_visited_at"],
+                "visit_count": r["visit_count"]} for r in rows])
         if path == "/api/admin/export.csv":
             if not self.require_admin():
                 return
@@ -386,8 +407,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         payload = self.read_json()
         if path == "/api/invitation":
+            preview = payload.get("preview") is True
             with connect() as conn:
                 row = self.invitation(payload.get("token"), conn)
+            if row and not preview:
+                record_visit(row["id"])
             if not row:
                 return self.send_json(404, {"error": "This invitation link is unavailable. Please contact us for help."})
             return self.send_json(200, {"label": row["label"], "guests": json.loads(row["guests"]),
@@ -517,6 +541,7 @@ class Handler(BaseHTTPRequestHandler):
         invite_id = parse_id(self.headers.get("X-Invitation-Id", "0"))
         with connect() as conn:
             if path == "/api/admin/invitations/permanent-delete":
+                conn.execute("DELETE FROM invitation_visits WHERE invitation_id=?", (invite_id,))
                 cur = conn.execute("DELETE FROM invitations WHERE id=?", (invite_id,))
             else:
                 cur = conn.execute("UPDATE invitations SET revoked=1 WHERE id=?", (invite_id,))

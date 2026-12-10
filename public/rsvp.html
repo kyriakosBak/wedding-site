@@ -125,6 +125,7 @@
     (() => {
       const params = new URLSearchParams(location.hash.slice(1));
       const token = params.get('invite');
+      const preview = params.get('preview') === '1';
       const wantsForm = params.get('view') === 'rsvp';
       const form = document.getElementById('rsvp-form');
       const message = document.getElementById('message');
@@ -186,7 +187,7 @@
           siteHeader.inert = false;
           siteFooter.inert = false;
           message.textContent = hasReply ? 'You can update your household’s RSVP below.' : 'Please reply for everyone on your invitation.';
-          history.replaceState(null, '', `${location.pathname}${location.search}#invite=${encodeURIComponent(token)}&view=rsvp`);
+          history.replaceState(null, '', `${location.pathname}${location.search}#invite=${encodeURIComponent(token)}&view=rsvp${preview?'&preview=1':''}`);
           window.scrollTo(0, 0);
           message.focus({ preventScroll: true });
         }, reducedMotion.matches ? 0 : 300);
@@ -204,7 +205,7 @@
           ${!extra ? `<label>Attendance<select name="${key}-attending" required><option value="">Choose one</option><option value="yes">Joyfully accepts</option><option value="no">Regretfully declines</option></select></label>` : `<label><input type="checkbox" name="${key}-used" ${attending?'checked':''}>We’re using this additional guest slot</label><label class="extra-name-field" ${attending?'':'hidden'}>Guest name<input name="${key}-name" value="${esc(guest.name)}" maxlength="100" ${attending?'required':''}></label>`}
           <label class="dietary-field" ${attending?'':'hidden'}>Dietary restrictions (optional; for attendees)<input name="${key}-dietary" value="${esc(guest.dietary)}" maxlength="500"></label></fieldset>`;
       };
-      fetch('/api/invitation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+      fetch('/api/invitation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,preview})})
         .then(async response => {
           const data=await response.json(); if(!response.ok) throw new Error(data.error || 'This invitation link is unavailable.');
           household.textContent=`Invitation for ${data.label}`; const answers=data.response || {};

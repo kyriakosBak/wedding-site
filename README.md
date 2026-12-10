@@ -18,6 +18,14 @@ Guests must accept or decline for each named invitee. Each additional guest slot
 
 To import invitations, upload a CSV with the exact headers `household,guest,extra_slots`, one guest per row. Repeat the household label for each guest in that household and use the same additional slot count on every row (or leave it blank for zero). The import validates the complete file before creating anything. Excel workbooks should be saved as CSV first; a template is available at `/guest-import-template.csv`.
 
+## Invitation open tracking
+
+When a personalized link is opened, the guest page fetches the invitation from the API and the service records a row in `invitation_visits`. The admin page shows the last open overall and, for each household, the last opened time and total opens. This is a page-load signal: the token is in the URL fragment, so it only reaches the service after the page's JavaScript calls `POST /api/invitation`. A closed tab or disabled JavaScript will not be recorded.
+
+Only the invitation and timestamp are stored; no IP address or user agent is kept. Opening a link again counts as another open, so counts are approximate. Tracking starts when this version is deployed, so opens from before deployment are unknown. Link replacement keeps the household's existing open history, and permanently deleting a household also deletes its visit rows.
+
+Invitation links shown in the admin page open as a preview (`#invite=...&preview=1`) and are not recorded, so the couple can check a link without affecting the stats.
+
 ## Backups
 
 Back up the SQLite database while the service is stopped, then restart it. Copy the whole data directory, not just `rsvp.sqlite3`: the service runs SQLite in WAL mode, so committed transactions may still be in `rsvp.sqlite3-wal`.
