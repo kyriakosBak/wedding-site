@@ -12,7 +12,7 @@ Build and start both containers:
 docker compose up -d --build
 ```
 
-Open `/admin/` on the site to create invitations. For each household, enter the invited guests and the number of additional guest slots. The admin page shows each full invitation URL and its token; use the link replacement button to invalidate an old URL and generate a new one.
+Open `/admin/` on the site to create invitations. For each household, enter the invited guests and the number of additional guest slots. The admin page shows each full invitation URL and its token; use the link replacement button to invalidate an old URL and generate a new one. The invitation table has a filter under each column (household, guest name, reply, last opened, link status) and can be sorted by clicking a column heading.
 
 Guests must accept or decline for each named invitee. Each additional guest slot can be marked as used or unused; used slots require a guest name. Attendees can optionally provide dietary restrictions. RSVP is on `/rsvp.html`; invitation tokens are in the URL fragment (`#invite=...`). An invitation can be reused to update a response. The admin page lists replies, permits editing invitation details and replies, supports CSV download, and can revoke a link.
 

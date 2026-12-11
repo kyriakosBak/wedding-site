@@ -8,6 +8,7 @@
     *{box-sizing:border-box}body{font:16px system-ui,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:var(--ink);background:var(--paper)}
     h1,h2,h3{font-family:Georgia,serif;font-weight:400}form,.panel{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:1rem 0}
     label{display:block;margin:.6rem 0}input,textarea,select,button{font:inherit;padding:.55rem;border:1px solid #b9ad9a;border-radius:5px}input,textarea,select{width:100%;background:white}textarea{min-height:5rem}button{cursor:pointer;background:var(--green);color:white;border:0;margin:.25rem}.danger{background:var(--red)}.muted{color:var(--muted)}.link{overflow-wrap:anywhere}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line);border-radius:10px}.table{width:100%;border-collapse:collapse;min-width:900px}.table th,.table td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line);vertical-align:top}.table th{background:#eee8dc;font-weight:600}.table tr:last-child td{border-bottom:0}.table button{white-space:nowrap}.editor-row td{padding:0}.editor{padding:1rem;background:#fffaf1}.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.guest-row{border:1px solid var(--line);border-radius:8px;padding:.75rem;margin:.65rem 0;background:var(--white)}.guest-fields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(130px,.6fr) minmax(180px,1.2fr);gap:.5rem;align-items:end}.extra-fields{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.actions button{margin:.25rem 0}.message{color:var(--muted)}.status{white-space:nowrap}.link-details{margin:.5rem 0}.link-details summary{cursor:pointer;color:var(--green)}
+    .table .sort{display:inline-flex;align-items:center;gap:.35rem;margin:0;padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer}.table .sort:hover{color:var(--green)}.table .sort .arrow{color:var(--muted);font-size:.65rem}.table th[aria-sort]:not([aria-sort="none"]) .sort{color:var(--green)}.table .filter-row th{background:#f7f2e8;padding:.4rem .5rem}.table .filter-row input,.table .filter-row select{min-width:7rem;padding:.35rem;font-size:.9rem}.table .no-match td{color:var(--muted);text-align:center}
     @media(max-width:700px){body{margin:1rem auto}.editor-grid,.guest-fields,.extra-fields{grid-template-columns:1fr}.table th,.table td{padding:.55rem}}
   </style>
 </head>
@@ -63,8 +64,71 @@
     });
     const guestMarkup=(name='',answer={})=>`<div class="guest-row invitee"><div class="guest-fields"><label>Guest name<input class="guest-name" value="${esc(name)}" maxlength="100"></label><label>Attendance<select class="attendance"><option value="">No reply</option><option value="yes" ${answer.attending===true?'selected':''}>Accepts</option><option value="no" ${answer.attending===false && answer.attending!==undefined?'selected':''}>Declines</option></select></label><label>Dietary restrictions<input class="dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div><button type="button" class="remove-guest danger">Remove guest</button></div>`;
     const extraMarkup=(answer={})=>`<div class="guest-row extra"><div class="extra-fields"><label>Additional guest name<input class="extra-name" value="${esc(answer.name||'')}" maxlength="100"></label><label>Dietary restrictions<input class="extra-dietary" value="${esc(answer.dietary||'')}" maxlength="500"></label></div></div>`;
+    const state={rows:[],label:'',guests:'',reply:'',opened:'',link:'',sortKey:'',sortDir:1};
+    const messageRow='<tr class="no-match" hidden><td colspan="6" class="muted">No invitations match these filters.</td></tr>';
+    const linkState=row=>row.revoked?'revoked':row.token?'active':'none';
+    const linkRank=row=>({active:0,revoked:1,none:2}[linkState(row)]);
+    const columns=[
+      {key:'label',title:'Household',filter:'<input class="col-filter" data-filter="label" placeholder="Search" aria-label="Filter by household">'},
+      {key:'guests',title:'Invited guests',filter:'<input class="col-filter" data-filter="guests" placeholder="Search" aria-label="Filter by invited guest">'},
+      {key:'reply',title:'Reply',filter:'<select class="col-filter" data-filter="reply" aria-label="Filter by reply"><option value="">All replies</option><option value="yes">Replied</option><option value="no">No reply</option></select>'},
+      {key:'opened',title:'Last opened',filter:'<select class="col-filter" data-filter="opened" aria-label="Filter by last opened"><option value="">Any opening</option><option value="yes">Opened</option><option value="no">Never opened</option></select>'},
+      {key:'link',title:'Invitation link',filter:'<select class="col-filter" data-filter="link" aria-label="Filter by invitation link"><option value="">Any link</option><option value="active">Active</option><option value="revoked">Revoked</option><option value="none">No link</option></select>'},
+      {key:'',title:'',filter:''}
+    ];
+    function updateSortIndicators(){
+      list.querySelectorAll('th[data-key]').forEach(th=>{const active=state.sortKey===th.dataset.key;th.setAttribute('aria-sort',active?(state.sortDir===1?'ascending':'descending'):'none');const arrow=th.querySelector('.arrow');if(arrow)arrow.textContent=active?(state.sortDir===1?'▲':'▼'):'';});
+    }
+    function ensureTable(){
+      if(list.querySelector('table'))return;
+      const head=columns.map(c=>c.key?'<th data-key="'+c.key+'" aria-sort="none"><button type="button" class="sort" data-key="'+c.key+'">'+c.title+'<span class="arrow"></span></button></th>':'<th></th>').join('');
+      const filters=columns.map(c=>'<th>'+(c.filter||'')+'</th>').join('');
+      list.innerHTML='<div class="table-wrap"><table class="table"><thead><tr>'+head+'</tr><tr class="filter-row">'+filters+'</tr></thead><tbody></tbody></table></div>';
+      list.querySelectorAll('.col-filter').forEach(input=>{const key=input.dataset.filter;input.value=state[key];const update=()=>{state[key]=input.value;applyView();};input.oninput=update;input.onchange=update;});
+      list.querySelectorAll('.sort').forEach(button=>button.onclick=()=>{const key=button.dataset.key;if(state.sortKey===key)state.sortDir*=-1;else{state.sortKey=key;state.sortDir=key==='opened'?-1:1;}updateSortIndicators();applyView();});
+      updateSortIndicators();
+    }
+    function matchesFilters(row){
+      const label=state.label.trim().toLowerCase();if(label&&!row.label.toLowerCase().includes(label))return false;
+      const guest=state.guests.trim().toLowerCase();if(guest&&!row.guests.some(name=>name.toLowerCase().includes(guest)))return false;
+      if(state.reply==='yes'&&!row.response)return false;
+      if(state.reply==='no'&&row.response)return false;
+      if(state.opened==='yes'&&!row.last_visited_at)return false;
+      if(state.opened==='no'&&row.last_visited_at)return false;
+      if(state.link&&linkState(row)!==state.link)return false;
+      return true;
+    }
+    function compareRows(a,b){
+      const labelOrder=()=>a.label.localeCompare(b.label,[],{sensitivity:'base'});
+      switch(state.sortKey){
+        case 'label':return state.sortDir*labelOrder();
+        case 'guests':return state.sortDir*(a.guests[0]||'').localeCompare(b.guests[0]||'',[],{sensitivity:'base'})||labelOrder();
+        case 'reply':return state.sortDir*(Number(!!a.response)-Number(!!b.response))||labelOrder();
+        case 'opened':{const av=parseDbTime(a.last_visited_at),bv=parseDbTime(b.last_visited_at);if(!av||!bv)return av?-1:bv?1:labelOrder();return state.sortDir*(av-bv)||labelOrder();}
+        case 'link':return state.sortDir*(linkRank(a)-linkRank(b))||labelOrder();
+        default:return 0;
+      }
+    }
+    function applyView(){
+      const tbody=list.querySelector('tbody');if(!tbody)return;
+      const visible=state.rows.filter(matchesFilters);
+      const ordered=state.sortKey?[...visible].sort(compareRows):visible;
+      const shown=new Set(visible.map(row=>String(row.id)));
+      state.rows.forEach(row=>{
+        const summary=tbody.querySelector('.summary-row[data-id="'+row.id+'"]'),editor=tbody.querySelector('.editor-row[data-for="'+row.id+'"]');
+        if(!summary||!editor)return;
+        const hidden=!shown.has(String(row.id));
+        summary.hidden=hidden;editor.hidden=hidden||editor.dataset.open!=='1';
+      });
+      ordered.forEach(row=>{const summary=tbody.querySelector('.summary-row[data-id="'+row.id+'"]'),editor=tbody.querySelector('.editor-row[data-for="'+row.id+'"]');if(summary&&editor)tbody.append(summary,editor);});
+      const noMatch=tbody.querySelector('.no-match');
+      if(noMatch){noMatch.hidden=visible.length>0;tbody.append(noMatch);}
+      const total=state.rows.length;
+      document.getElementById('count').textContent=visible.length===total?`${total} household${total===1?'':'s'}`:`${visible.length} of ${total} households`;
+    }
     async function refresh(){
       const rows=await api('/api/admin/invitations');
+      state.rows=rows;
       document.getElementById('count').textContent=`${rows.length} household${rows.length===1?'':'s'}`;
       const activity=document.getElementById('activity');
       const opened=rows.filter(row=>row.last_visited_at);
@@ -72,7 +136,7 @@
       if(!rows.length){activity.textContent='';list.innerHTML='<p>No invitations created yet.</p>';return;}
       const awaiting=rows.filter(row=>row.last_visited_at&&!row.response&&!row.revoked).length;
       activity.textContent=lastOpened?`Last invitation opened: ${formatWhen(lastOpened.last_visited_at)} — ${lastOpened.label}. ${opened.length} of ${rows.length} household${rows.length===1?'':'s'} opened; ${awaiting} opened but not replied.`:'No invitation opens recorded yet.';
-      list.innerHTML=`<div class="table-wrap"><table class="table"><thead><tr><th>Household</th><th>Invited guests</th><th>Reply</th><th>Last opened</th><th>Invitation link</th><th></th></tr></thead><tbody>${rows.map(row=>{
+      ensureTable();const tbody=list.querySelector('tbody');tbody.innerHTML=rows.map(row=>{
         const response=row.response||{};
         return `<tr class="summary-row" data-id="${row.id}"><td><strong>${esc(row.label)}</strong></td><td>${row.guests.map(esc).join(', ')} <span class="muted">(${row.extra_slots} extra slots)</span></td><td class="status">${row.response?'Replied':'No reply'}</td><td class="status" title="${row.last_visited_at?esc(formatWhen(row.last_visited_at)):'No opens recorded'}">${esc(relativeWhen(row.last_visited_at))}${row.visit_count?` <span class="muted">(${row.visit_count})</span>`:''}</td><td class="status">${row.revoked?'Revoked':row.token?'Active':'No link'}</td><td>${row.token&&!row.revoked?`<button type="button" class="copy-link" data-url="${esc(urlFor(row.token))}">Copy link</button> `:''}<button type="button" class="toggle">Edit</button></td></tr>
         <tr class="editor-row" data-for="${row.id}" hidden><td colspan="6"><section class="editor" data-had-response="${row.response?'1':''}">
@@ -85,8 +149,8 @@
           ${row.token?`<details class="link-details"><summary>Show invitation link and token</summary>${linkMarkup(row.token)}</details>`:'<p class="muted">No recoverable link is stored for this invitation.</p>'}
           <div class="actions"><button type="button" class="save">Save changes</button><button type="button" class="link-button">${row.token?'Replace invitation link':'Generate invitation link'}</button>${!row.revoked?'<button type="button" class="revoke danger">Revoke link</button>':''}<button type="button" class="delete danger">Permanently delete</button><span class="message" role="status"></span></div>
         </section></td></tr>`;
-      }).join('')}</tbody></table></div>`;
-      list.querySelectorAll('.toggle').forEach(button=>button.onclick=()=>{const row=button.closest('.summary-row'),editor=list.querySelector(`.editor-row[data-for="${row.dataset.id}"]`);editor.hidden=!editor.hidden;button.textContent=editor.hidden?'Edit':'Close';});
+      }).join('')+messageRow;
+      list.querySelectorAll('.toggle').forEach(button=>button.onclick=()=>{const row=button.closest('.summary-row'),editor=list.querySelector(`.editor-row[data-for="${row.dataset.id}"]`);editor.hidden=!editor.hidden;editor.dataset.open=editor.hidden?'':'1';button.textContent=editor.hidden?'Edit':'Close';});
       list.querySelectorAll('.add-guest').forEach(button=>button.onclick=()=>{const editor=button.closest('.editor');editor.querySelector('.invitees').insertAdjacentHTML('beforeend',guestMarkup());});
       list.querySelectorAll('.remove-guest').forEach(button=>button.onclick=()=>{const editor=button.closest('.editor'),guests=editor.querySelectorAll('.invitee');if(guests.length<=1){editor.querySelector('.message').textContent='An invitation needs at least one invited guest.';return;}button.closest('.invitee').remove();});
       list.querySelectorAll('.slots').forEach(input=>input.onchange=()=>{const editor=input.closest('.editor'),container=editor.querySelector('.extras'),count=Math.max(0,Math.min(20,Number(input.value)||0));input.value=count;const current=[...container.querySelectorAll('.extra')].map(node=>({name:node.querySelector('.extra-name').value,dietary:node.querySelector('.extra-dietary').value}));container.innerHTML=Array.from({length:count},(_,i)=>extraMarkup(current[i]||{})).join('');});
@@ -105,7 +169,7 @@
       list.querySelectorAll('.link-button').forEach(button=>button.onclick=async()=>{
         const id=Number(button.closest('.editor-row').dataset.for),message=button.closest('.editor').querySelector('.message');
         if(!confirm('Generate a new link? The old invitation link will stop working.'))return;
-        try{const result=await api('/api/admin/invitations/link',{method:'POST',body:JSON.stringify({id})});await refresh();const row=list.querySelector(`.summary-row[data-id="${id}"]`),editor=list.querySelector(`.editor-row[data-for="${id}"]`);editor.hidden=false;row.querySelector('.toggle').textContent='Close';editor.querySelector('.link-details').open=true;editor.querySelector('.link-details').innerHTML=`<summary>Show invitation link and token</summary>${linkMarkup(result.token)}`;}
+        try{const result=await api('/api/admin/invitations/link',{method:'POST',body:JSON.stringify({id})});await refresh();const row=list.querySelector(`.summary-row[data-id="${id}"]`),editor=list.querySelector(`.editor-row[data-for="${id}"]`);editor.hidden=false;editor.dataset.open='1';row.hidden=false;row.querySelector('.toggle').textContent='Close';editor.querySelector('.link-details').open=true;editor.querySelector('.link-details').innerHTML=`<summary>Show invitation link and token</summary>${linkMarkup(result.token)}`;}
         catch(error){message.textContent=error.message;}
       });
       list.querySelectorAll('.revoke').forEach(button=>button.onclick=async()=>{
@@ -120,6 +184,7 @@
         try{await api('/api/admin/invitations/permanent-delete',{method:'DELETE',headers:{'X-Invitation-Id':id}});await refresh();}
         catch(error){editor.querySelector('.message').textContent=error.message;}
       });
+      applyView();
     }
     document.getElementById('create').onsubmit=async event=>{
       event.preventDefault();const form=event.currentTarget,out=document.getElementById('new-result');
